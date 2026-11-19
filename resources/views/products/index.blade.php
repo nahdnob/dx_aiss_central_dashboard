@@ -9,17 +9,20 @@
             <span class="font-semibold text-red-600">AISS production line</span>.
             Track part numbers, quantities, and timestamps across all input/output points.
         </x-layout.page-hero>
-        {{-- ===== SUMMARY CARDS ===== --}}
-        <x-auto-refresh :url="route('products.stats')" :interval="5000" class="block mb-6">
-            @include('products.partials.stats')
-        </x-auto-refresh>
-        {{-- ===== PRODUCTION SUMMARY ===== --}}
-        <x-auto-refresh :url="route('products.summary')" :interval="5000">
-            @include('products.partials.summary')
-        </x-auto-refresh>
-        {{-- ===== PRODUCTION LOG ===== --}}
-        <x-auto-refresh :url="route('products.log')" :interval="5000">
-            @include('products.partials.log')
+        {{-- Satu request polling mengisi ketiga slot (lihat ProductController::live) --}}
+        <x-auto-refresh :url="route('products.live')" :interval="5000" data-refresh-mode="slots">
+            {{-- ===== SUMMARY CARDS ===== --}}
+            <div data-refresh-slot="stats" class="block mb-6">
+                @include('products.partials.stats')
+            </div>
+            {{-- ===== PRODUCTION SUMMARY ===== --}}
+            <div data-refresh-slot="summary">
+                @include('products.partials.summary')
+            </div>
+            {{-- ===== PRODUCTION LOG ===== --}}
+            <div data-refresh-slot="log">
+                @include('products.partials.log')
+            </div>
         </x-auto-refresh>
     </div>
     <x-layout.footer />

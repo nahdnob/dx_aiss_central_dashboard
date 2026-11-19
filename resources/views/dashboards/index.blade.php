@@ -744,26 +744,6 @@
 
 		});
 	</script>
-	<script>
-		document.addEventListener('DOMContentLoaded', function () {
-
-			setInterval(function () {
-
-				fetch('{{ route("products.fetchTable") }}', {
-					headers: {
-						'X-Requested-With': 'XMLHttpRequest'
-					}
-				})
-				.then(res => res.text())
-				.then(html => {
-					document.getElementById('tampil').innerHTML = html;
-				})
-				.catch(err => console.error('Auto refresh error:', err));
-
-			}, 10000);
-
-		});
-	</script>
 	<style>
 		@keyframes marquee {
 		from { transform: translateX(100%); }
@@ -801,29 +781,5 @@
 				timer: 2000
 			});
 		@endif
-	</script>
-	<script>
-		document.addEventListener('DOMContentLoaded', () => {
-
-			console.log('AUTO REFRESH ACTIVE');
-
-			setInterval(() => {
-				console.log('FETCHING...');
-
-				fetch('{{ route("products.fetchTable") }}')
-					.then(res => res.text())
-					.then(html => {
-						const el = document.getElementById('tampil');
-						if (!el) {
-							console.error('#tampil tidak ditemukan');
-							return;
-						}
-						el.innerHTML = html;
-					})
-					.catch(err => console.error(err));
-
-			}, 10000);
-
-		});
 	</script>
 @endsection

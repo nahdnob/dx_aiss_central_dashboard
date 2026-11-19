@@ -65,8 +65,7 @@ Route::middleware('auth')->group(function () {
         Route::middleware('line.selected')->group(function () {
             Route::resource('best-records', BestRecordController::class);
             Route::resource('line-performance', LinePerformanceController::class);
-            Route::get('/products/summary', [ProductController::class, 'summary'])->name('products.summary');
-            Route::get('/products/log', [ProductController::class, 'log'])->name('products.log');
+            Route::get('/products/live', [ProductController::class, 'live'])->name('products.live');
             Route::resource('products', ProductController::class);
 
             Route::resource('dasgs', DasgController::class)
