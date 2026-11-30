@@ -36,7 +36,7 @@
                     </svg>
                     <input type="search" id="line-search" placeholder="Search line..." autocomplete="off"
                         aria-label="Search production line"
-                        class="w-full rounded-full border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder-gray-400 focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-500/20">
+                        class="w-full rounded-full border border-gray-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder-gray-400 focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 shadow-sm hover:border-gray-400 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed">
                 </div>
             @endif
 

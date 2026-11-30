@@ -59,7 +59,7 @@
                             {{-- Date Input --}}
                             <div class="min-w-[150px]">
                                 <label class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase mb-1.5 ml-1">Date</label>
-                                <input class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition"
+                                <input class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition shadow-sm hover:border-gray-400 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
                                     type="date"
                                     name="date"
                                     value="{{ $filterDate }}"
@@ -68,7 +68,7 @@
                             {{-- Shift Select --}}
                             <div class="min-w-[200px]">
                                 <label class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase mb-1.5 ml-1">Shift</label>
-                                <select name="shift_id" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition" required>
+                                <select name="shift_id" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition shadow-sm hover:border-gray-400 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed" required>
                                     <option value="">-- Select Shift --</option>
                                     @foreach($shifts as $shift)
                                         <option value="{{ $shift->id }}" {{ $filterShiftId == $shift->id ? 'selected' : '' }}>
@@ -80,7 +80,7 @@
                             {{-- Pattern Select --}}
                             <div class="min-w-[200px]">
                                 <label class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase mb-1.5 ml-1">Pattern</label>
-                                <select name="pattern_id" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition" required>
+                                <select name="pattern_id" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition shadow-sm hover:border-gray-400 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed" required>
                                     <option value="">-- Select Pattern --</option>
                                     @foreach($patterns as $pattern)
                                         <option value="{{ $pattern->id }}" {{ $filterPatternId == $pattern->id ? 'selected' : '' }}>

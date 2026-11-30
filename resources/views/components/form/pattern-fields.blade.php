@@ -41,13 +41,13 @@
                             Pos
                             <input type="number" name="sensors[{{ $sensor->id }}][pos]" value="{{ $active?->pivot->pos }}"
                                    min="1" placeholder="-" :disabled="!on" :required="on"
-                                   class="mt-1 block w-16 h-9 text-sm text-center text-gray-700 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent disabled:cursor-not-allowed">
+                                   class="mt-1 block w-16 h-9 text-sm text-center text-gray-700 bg-white border border-gray-300 rounded-lg shadow-sm hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed">
                         </label>
                         <label class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase">
                             Cycle
                             <input type="number" name="sensors[{{ $sensor->id }}][cycle]" value="{{ $active?->pivot->cycle ?? 1 }}"
                                    min="1" title="Jumlah barang per pembacaan" :disabled="!on" :required="on"
-                                   class="mt-1 block w-16 h-9 text-sm text-center text-gray-700 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent disabled:cursor-not-allowed">
+                                   class="mt-1 block w-16 h-9 text-sm text-center text-gray-700 bg-white border border-gray-300 rounded-lg shadow-sm hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed">
                         </label>
                     </div>
                 </div>

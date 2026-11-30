@@ -12,7 +12,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
                             </svg>
                         </div>
-                        <select id="line-performance-month" name="line-performance-month" class="w-full border border-gray-200 rounded-lg pl-9 pr-3 py-2.5 text-sm text-gray-700 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition appearance-none">
+                        <select id="line-performance-month" name="line-performance-month" class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2.5 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition appearance-none shadow-sm hover:border-gray-400 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed">
                             <option value="">Choose month...</option>
                             @foreach (['January','February','March','April','May','June','July','August','September','October','November','December'] as $m)
                                 <option value="{{ $m }}" {{ old('line-performance-month') == $m ? 'selected' : '' }}>{{ $m }}</option>
@@ -29,7 +29,7 @@
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
                             </svg>
                         </div>
-                        <select id="line-performance-year" name="line-performance-year" class="w-full border border-gray-200 rounded-lg pl-9 pr-3 py-2.5 text-sm text-gray-700 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition appearance-none">
+                        <select id="line-performance-year" name="line-performance-year" class="w-full border border-gray-300 rounded-lg pl-9 pr-3 py-2.5 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition appearance-none shadow-sm hover:border-gray-400 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed">
                             <option value="">Choose year...</option>
                             @for ($year = date('Y') - 1; $year <= date('Y') + 10; $year++)
                                 <option value="{{ $year }}" {{ old('line-performance-year') == $year ? 'selected' : '' }}>{{ $year }}</option>

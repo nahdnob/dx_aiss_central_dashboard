@@ -10,7 +10,7 @@
 @php
     $id       = $attributes->get('id', $name);
     $selected = (string) old($name, $value);
-    $state    = $errors->has($name) ? 'border-red-400 focus:ring-red-400' : 'border-gray-200 focus:ring-sky-400';
+    $state    = $errors->has($name) ? 'border-red-400 focus:ring-red-400' : 'border-gray-300 hover:border-gray-400 focus:ring-sky-400';
 @endphp
 
 <div {{ $attributes->only('class')->merge(['class' => 'flex-1 min-w-0']) }}>
@@ -27,7 +27,7 @@
         id   ="{{ $id }}"
         name ="{{ $name }}"
         @required($required)
-        {{ $attributes->except(['class', 'id'])->merge(['class' => "w-full border rounded-lg px-3 py-2.5 text-sm text-gray-700 bg-gray-50 focus:outline-none focus:ring-2 focus:border-transparent transition $state"]) }}
+        {{ $attributes->except(['class', 'id'])->merge(['class' => "w-full border rounded-lg px-3 py-2.5 text-sm text-gray-700 bg-white shadow-sm disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:border-transparent transition $state"]) }}
     >
         @if (!is_null($placeholder))
             <option value="">{{ $placeholder }}</option>

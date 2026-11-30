@@ -19,7 +19,7 @@
     <div class="mb-2">
         <input
             type="text"
-            class="w-full bg-gray-50 border border-gray-200 text-gray-700 text-sm rounded-lg px-3 py-2 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-sky-400 transition"
+            class="w-full bg-white border border-gray-300 text-gray-700 text-sm rounded-lg px-3 py-2 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-sky-400 transition shadow-sm hover:border-gray-400 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed"
             placeholder="{{ $searchPlaceholder }}"
             autocomplete="off"
             data-toggle-search="{{ $itemId }}"

@@ -15,7 +15,7 @@
             <input type="hidden" name="line_id" value="{{ session('selected_line_id') }}">
             <div class="min-w-[220px]">
                 <label for="mode-panel-pattern" class="{{ $labelClass }}">Mode</label>
-                <select id="mode-panel-pattern" name="pattern" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm text-gray-700 bg-gray-50 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition">
+                <select id="mode-panel-pattern" name="pattern" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm text-gray-700 bg-white focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition shadow-sm hover:border-gray-400 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed">
                     @foreach ($patterns as $pattern)
                         <option value="{{ $pattern->id }}" @selected($activePattern?->id == $pattern->id)>
                             {{ $pattern->name }}

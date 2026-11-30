@@ -9,7 +9,7 @@
         @csrf
         <input type="hidden" name="line_id" value="{{ session('selected_line_id') }}">
         <label class="text-[10px] font-bold text-gray-400 uppercase tracking-widest whitespace-nowrap">Mode</label>
-        <select name="pattern" class="bg-white border border-gray-200 text-gray-800 text-xs font-semibold rounded-lg focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-transparent px-2.5 py-1.5 transition-all">
+        <select name="pattern" class="bg-white border border-gray-300 text-gray-800 text-xs font-semibold rounded-lg focus:outline-none focus:ring-2 focus:ring-red-400 focus:border-transparent px-2.5 py-1.5 transition-all shadow-sm hover:border-gray-400 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed">
             @foreach ($patterns as $pattern)
                 <option value="{{ $pattern->id }}" @selected($activePattern?->id == $pattern->id)>
                     {{ $pattern->name }}
