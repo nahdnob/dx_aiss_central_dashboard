@@ -2,6 +2,7 @@
     'id',
     'maxWidth' => 'max-w-md',
     'accent'   => true,
+    'padded'   => true,
 ])
 
 <!-- Overlay -->
@@ -29,7 +30,7 @@
             <div class="h-1.5 bg-gradient-to-r from-red-600 via-rose-400 to-sky-300"></div>
         @endif
 
-        <div class="p-6">
+        <div @class(['p-6' => $padded])>
             {{ $slot }}
         </div>
     </div>

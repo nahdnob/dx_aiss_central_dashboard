@@ -13,8 +13,7 @@
                 </div>
             </div>
             <div class="flex items-center">
-                @auth
-                    {{-- Line aktif; klik untuk ganti line --}}
+                {{-- Line aktif; klik untuk ganti line (tamu & user login) --}}
                     <button type="button" data-modal-open="line-select-modal" title="Ganti Line"
                         class="flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/30 px-3 py-1.5 text-xs font-bold text-white uppercase tracking-wide transition">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
@@ -22,25 +21,28 @@
                         </svg>
                         <span class="max-w-[10rem] truncate">{{ session('selected_line_name', 'Select Line') }}</span>
                     </button>
-                @endauth
                 <div class="relative flex items-center ms-3" x-data="{ openProfile: false }">
                     <div>
-                        <button type="button" @click="openProfile = !openProfile" @click.away="openProfile = false" class="flex text-sm bg-gray-800 rounded-full focus:ring-4 focus:ring-gray-300 dark:focus:ring-gray-600" aria-expanded="false">
-                            <span class="sr-only">Open user menu</span>
-                            @auth
+                        @auth
+                            <button type="button" @click="openProfile = !openProfile" @click.away="openProfile = false" class="flex text-sm bg-gray-800 rounded-full focus:ring-4 focus:ring-gray-300 dark:focus:ring-gray-600" aria-haspopup="menu" :aria-expanded="openProfile">
+                                <span class="sr-only">Open user menu</span>
                                 <img class="w-8 h-8 rounded-full object-cover"
-                                    src="{{ Auth::user()->image 
-                                        ? asset('storage/' . Auth::user()->image) 
+                                    src="{{ Auth::user()->image
+                                        ? asset('storage/' . Auth::user()->image)
                                         : asset('assets/images/profile-blank.jpg')
                                     }}"
                                     alt="{{ Auth::user()->name }}"
                                 >
-                            @else
-                                <img class="w-8 h-8 rounded-full object-cover"
-                                    src="{{asset('assets/images/profile-blank.jpg')}}"
-                                    alt="Guest">
-                            @endauth
-                        </button>
+                            </button>
+                        @else
+                            {{-- Tamu: klik profile langsung membuka modal login --}}
+                            <button type="button" data-modal-open="login-modal" title="Sign in" class="flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/25 border border-white/30 pl-1 pr-3 py-1 text-xs font-bold text-white uppercase tracking-wide transition">
+                                <img class="w-7 h-7 rounded-full object-cover"
+                                    src="{{ asset('assets/images/profile-blank.jpg') }}"
+                                    alt="">
+                                Sign in
+                            </button>
+                        @endauth
                     </div>
                     
                     <div x-show="openProfile"
@@ -71,13 +73,6 @@
                                     Sign Out
                                 </button>
                             </form>
-                        @else
-                            <a href="javascript:void(0)" onclick="Toast.show('Peringatan: Anda perlu Sign In terlebih dahulu!', 'error')"
-                                class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">Your Profile</a>
-                            <a href="javascript:void(0)" onclick="Toast.show('Peringatan: Anda perlu Sign In terlebih dahulu!', 'error')"
-                                class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100" role="menuitem">Settings</a>
-                            <a href="javascript:void(0)" data-modal-open="login-modal"
-                                class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 border-t border-gray-100 mt-1 pt-2 font-semibold" role="menuitem">Sign in</a>
                         @endauth
                     </div>
                 </div>
@@ -87,6 +82,4 @@
 </nav>
 
 {{-- Modal pilih / ganti line (dipakai tombol line di navbar & tombol "Select Line" di dashboard) --}}
-@auth
-    <x-modal.pages.line-select :lines="\App\Models\Line::with('businessUnit')->orderBy('name')->get()" />
-@endauth
+<x-modal.pages.line-select :lines="\App\Models\Line::with('businessUnit')->orderBy('name')->get()" />

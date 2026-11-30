@@ -6,27 +6,11 @@ use Illuminate\Support\Facades\Auth;   // Untuk login, logout, cek status auth
 use Illuminate\Support\Facades\Hash;   // Untuk hash password
 
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
-use App\Models\Line;
 use App\Models\User;
 
 class AuthController extends Controller
 {
-    // Tampilkan form login
-    public function showLoginForm()
-    {
-        // Sudah login: arahkan ke dashboard (Home)
-        if (Auth::check()) {
-            return redirect()->route('dashboards.index');
-        }
-
-        // Ambil daftar line untuk form login
-        $lines = Line::orderBy('name')->get();
-
-        return view('auth.login', compact('lines'));
-    }
-
     // Registrasi user baru
     public function register(Request $request) {
 
@@ -70,7 +54,7 @@ class AuthController extends Controller
             ->with('success', 'Registrasi berhasil, selamat datang!');
     }
 
-    // User login
+    // User login (dikirim dari modal login di navbar)
     public function login(Request $request) {
 
         // Validasi input login
@@ -79,23 +63,22 @@ class AuthController extends Controller
             'password' => 'required'
         ]);
 
-        // Verify credentials without authenticating until a line is selected.
-        if (Auth::validate($credentials)) {
-            $user = User::where('npk', $credentials['npk'])->firstOrFail();
+        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            // Regenerate ID session; isi session (termasuk line terpilih) tetap ada
+            $request->session()->regenerate();
 
-            $request->session()->put('pending_login', [
-                'user_id'  => $user->id,
-                'remember' => $request->boolean('remember'),
-            ]);
+            // Kembali ke halaman yang tadinya diminta (jika ada), default ke Home
+            $redirect = $request->session()->pull('url.intended', route('dashboards.index'));
 
             if ($request->wantsJson()) {
                 return response()->json([
-                    'success'    => true,
+                    'success'  => true,
+                    'redirect' => $redirect,
                 ]);
             }
 
-            // Fallback non-JS: kembali ke halaman login (pemilihan line via modal)
-            return redirect()->route('login.form');
+            return redirect()->to($redirect)
+                ->with('success', 'Selamat datang, ' . Auth::user()->name . '!');
         }
 
         // Login gagal
@@ -106,17 +89,27 @@ class AuthController extends Controller
             ], 401);
         }
 
-        return back()->with('error', 'NPK atau password salah')->withInput(); // Kembalikan input lama (password tidak ikut)
+        // Fallback non-JS: kembali ke Home dengan modal login terbuka
+        return redirect()->route('dashboards.index', ['login' => 1])
+            ->with('error', 'NPK atau password salah')
+            ->withInput($request->only('npk'));
     }
 
     // Proses logout
     public function logout(Request $request) {
 
+        // Dashboard tetap publik, jadi line yang sedang dipilih dipertahankan
+        $line = array_filter([
+            'selected_line_id'   => $request->session()->get('selected_line_id'),
+            'selected_line_name' => $request->session()->get('selected_line_name'),
+        ]);
+
         Auth::logout();
 
         $request->session()->invalidate();      // Hapus session
         $request->session()->regenerateToken(); // Buat CSRF token baru
+        $request->session()->put($line);
 
-        return redirect('/')->with('success', 'Logout berhasil!');
+        return redirect()->route('dashboards.index')->with('success', 'Logout berhasil!');
     }
 }

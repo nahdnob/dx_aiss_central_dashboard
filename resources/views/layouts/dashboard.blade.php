@@ -30,9 +30,16 @@
         </x-modal>
     @endauth
 
-    <x-modal id="login-modal" maxWidth="max-w-3xl">
-        <x-form.pages.login />
-    </x-modal>
+    @guest
+        {{-- Login lewat modal (menu profile navbar / tombol Sign in di sidebar) --}}
+        <x-modal id="login-modal" maxWidth="max-w-3xl" :accent="false" :padded="false" aria-labelledby="login-modal-title">
+            <x-form.pages.login />
+        </x-modal>
+
+        @push('scripts')
+            @vite('resources/js/entries/login.js')
+        @endpush
+    @endguest
 
     <script src="https://cdn.jsdelivr.net/npm/@tailwindplus/elements@1" type="module"></script>
 

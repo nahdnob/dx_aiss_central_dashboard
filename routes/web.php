@@ -17,8 +17,10 @@ use App\Http\Controllers\SopController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
-// Public routes
-Route::get('/', [AuthController::class, 'showLoginForm'])->name('login.form');
+// Public routes — dashboard (Home) adalah halaman pertama untuk semua pengunjung.
+// Login dilakukan lewat modal (menu profile di navbar).
+Route::get('/', [DashboardController::class, 'index'])->name('dashboards.index');
+Route::redirect('/dashboards', '/');
 Route::post('/login', [AuthController::class, 'login'])->name('login');
 Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::post('/select-line', [LineController::class, 'select'])->name('line-selector.select');
@@ -26,12 +28,14 @@ Route::get('/machines/{id}', [MachineController::class, 'show'])->name('machines
 Route::get('/fetch-products-table', [DashboardController::class, 'fetchProductsTable'])->name('products.fetchTable');
 Route::post('/marqueeText/update', [MarqueeTextController::class, 'update'])->name('marqueeText.update');
 
+// Kartu statistik produksi di Home (read-only, ikut auto-refresh untuk tamu juga).
+Route::get('/products/stats', [ProductController::class, 'stats'])
+    ->middleware('line.selected')
+    ->name('products.stats');
+
 Route::middleware('auth')->group(function () {
     // Features available to every signed-in role.
     Route::middleware('role:admin,leader,user')->group(function () {
-        // Halaman utama (Home) setelah login untuk semua role (sidebar menyesuaikan role).
-        Route::get('/dashboards', [DashboardController::class, 'index'])->name('dashboards.index');
-
         Route::middleware('line.selected')->group(function () {
             Route::resource('machines', MachineController::class)
                 ->except(['show'])
@@ -42,9 +46,6 @@ Route::middleware('auth')->group(function () {
             Route::get('/dasgs', [DasgController::class, 'index'])->name('dasgs.index');
             Route::get('/sops', [SopController::class, 'index'])->name('sops.index');
             Route::get('/risk-assessments', [RiskAssessmentController::class, 'index'])->name('risk-assessments.index');
-
-            // Kartu statistik produksi di halaman Home (read-only).
-            Route::get('/products/stats', [ProductController::class, 'stats'])->name('products.stats');
 
             Route::get('/cycletimes/monitoring', [CycleTimeController::class, 'index'])->name('cycletimes.monitoring.index');
             Route::get('/cycletimes/monitoring/export-csv', [CycleTimeController::class, 'exportCsv'])->name('cycletimes.monitoring.export-csv');

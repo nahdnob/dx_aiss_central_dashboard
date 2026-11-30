@@ -11,7 +11,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        $middleware->redirectGuestsTo('/');
+        // Tamu yang membuka halaman terproteksi: ke Home dengan modal login terbuka
+        $middleware->redirectGuestsTo(fn () => route('dashboards.index', ['login' => 1]));
         $middleware->alias([
             'line.selected' => \App\Http\Middleware\EnsureLineSelected::class,
             'role' => \App\Http\Middleware\CheckRole::class,

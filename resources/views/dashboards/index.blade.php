@@ -1,8 +1,13 @@
 @extends('layouts.dashboard')
 
 @push('head')
-    {{-- Reload penuh tiap 60 detik agar chart cycle time ikut ter-update --}}
-    <meta http-equiv="refresh" content="60">
+    {{-- Reload penuh tiap 60 detik agar chart cycle time ikut ter-update.
+         Ditunda selama ada modal terbuka (mis. sedang login / pilih line). --}}
+    <script>
+        setInterval(() => {
+            if (!window.Modal?.activeModal) window.location.reload();
+        }, 60000);
+    </script>
 @endpush
 
 @section('content')

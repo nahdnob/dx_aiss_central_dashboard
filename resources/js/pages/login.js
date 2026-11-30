@@ -30,12 +30,9 @@ export function initLogin() {
         btn.disabled = loading;
         label.textContent = loading ? 'Signing in...' : 'Sign In';
     };
-    const onLoginSuccess = () => {
-        if (document.getElementById('line-select-modal')) {
-            window.Modal?.open('line-select-modal');
-        } else {
-            window.location.href = form.dataset.redirect;
-        }
+    // Muat ulang halaman agar sidebar & menu mengikuti role user yang login
+    const onLoginSuccess = data => {
+        window.location.href = data.redirect || window.location.href;
     };
 
     // ── Password field ──
@@ -50,6 +47,15 @@ export function initLogin() {
     });
     fields.password.addEventListener('blur', () => caps.classList.add('hidden'));
     Object.values(fields).forEach(el => el.addEventListener('input', hideError));
+
+    // ── Buka otomatis: ?login=1 (diarahkan dari halaman yang butuh login) ──
+    const params = new URLSearchParams(window.location.search);
+    if (params.has('login')) {
+        window.Modal?.open('login-modal');
+        params.delete('login');
+        const qs = params.toString();
+        history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash);
+    }
 
     // ── Submit flow ──
     form.addEventListener('submit', async e => {
@@ -75,7 +81,7 @@ export function initLogin() {
 
             if (ok) {
                 succeeded = true;
-                onLoginSuccess();
+                onLoginSuccess(data);
                 return;
             }
 

@@ -1,5 +1,5 @@
 @php
-    // Hak akses menu: user → hanya Home, leader → semua kecuali User, admin → semua
+    // Hak akses menu: tamu & user → hanya Home, leader → semua kecuali User, admin → semua
     $role       = auth()->user()?->role;
     $canManage  = in_array($role, ['admin', 'leader']);
     $isAdmin    = $role === 'admin';
@@ -99,8 +99,19 @@
         @endif
     </nav>
 
-    {{-- Logout (bottom) --}}
+    {{-- Sign in (tamu) / Logout (user login) --}}
     <div class="absolute bottom-4 left-0 right-0 px-2">
+        @guest
+            <button type="button" data-modal-open="login-modal" title="Sign in"
+                    class="w-full flex items-center gap-3 px-2.5 py-2 rounded-[10px] transition-colors duration-150 cursor-pointer text-gray-500 hover:bg-red-500/[0.08] hover:text-red-600">
+                <svg class="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1"/>
+                </svg>
+                <span class="text-sm font-semibold opacity-0 w-0 overflow-hidden whitespace-nowrap transition-all duration-200 group-hover:opacity-100 group-hover:w-auto">
+                    Sign in
+                </span>
+            </button>
+        @else
         <form method="POST" action="{{ route('logout') }}">
             @csrf
             <button type="submit" title="Logout"
@@ -113,5 +124,6 @@
                 </span>
             </button>
         </form>
+        @endguest
     </div>
 </aside>
