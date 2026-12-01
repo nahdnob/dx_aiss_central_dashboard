@@ -12,8 +12,8 @@ class SummaryService
     {
         $posLabels = $pattern?->posLabels() ?? [];
 
-        return $query->aboveExceptTime()
-            ->whereNotNull('duration')
+        // Semua pembacaan ditampilkan (termasuk di bawah except_time) agar titik < LCL terlihat di scatter
+        return $query->whereNotNull('duration')
             ->orderBy('time')
             ->get()
             ->map(fn($h) => [
@@ -25,13 +25,16 @@ class SummaryService
             ]);
     }
 
-    public function getSummaryData($query, $sensors)
+    public function getSummaryData($query, $sensors, $pattern = null)
     {
         $sensorNames = $sensors->pluck('name', 'id');
+        $posLabels   = $pattern?->posLabels() ?? [];
 
         return $query->get()
+            // Hanya sensor yang terdaftar di pattern (abaikan baris summary sensor lain)
+            ->when($posLabels, fn ($rows) => $rows->filter(fn ($row) => isset($posLabels[$row->sensor_id])))
             ->groupBy('sensor_id')
-            ->map(function ($rows) use ($sensorNames) {
+            ->map(function ($rows) use ($sensorNames, $posLabels) {
 
                 $sensorId   = $rows->first()->sensor_id;
                 $sensorName = $sensorNames[$sensorId] ?? 'Unknown';
@@ -39,6 +42,9 @@ class SummaryService
                 $jamData = [];
 
                 foreach ($rows as $row) {
+                    // Jam tanpa data (belum ada pembacaan normal) tidak ditampilkan
+                    if ($row->average === null) continue;
+
                     $jamIndex = $row->workHour
                         ? $row->workHour->hour_number
                         : $row->work_hour_id;
@@ -50,10 +56,17 @@ class SummaryService
                     ];
                 }
 
+                ksort($jamData);
+
                 return [
                     'sensor_name' => $sensorName,
+                    'label'       => $posLabels[$sensorId] ?? $sensorName,
                     'jam'         => $jamData,
                 ];
-            })->values();
+            })
+            // POS tanpa data sama sekali tidak ditampilkan
+            ->filter(fn ($summary) => !empty($summary['jam']))
+            ->sortBy('label', SORT_NATURAL)
+            ->values();
     }
 }

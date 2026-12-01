@@ -4,6 +4,7 @@ namespace App\Services\CycleTime;
 
 use App\Models\Shift;
 use App\Models\SensorHistory;
+use App\Models\WorkHour;
 use Carbon\Carbon;
 
 class FilterService
@@ -53,8 +54,42 @@ class FilterService
 
     public function apply($query, $date, $shiftId, $column = 'time')
     {
+        $window = $this->window($date, $shiftId);
+        if (!$window) return $query;
+
+        return $query->whereBetween($column, $window);
+    }
+
+    /**
+     * Rentang jam kerja [start, end] sebuah shift: dari awal jam ke-1 sampai akhir jam terakhir
+     * (tabel work_hours). Fallback ke rentang shift bila shift belum punya jam kerja.
+     */
+    public function workWindow($date, $shiftId): ?array
+    {
+        $hours = WorkHour::where('shift_id', $shiftId)->orderBy('hour_number')->get(['time_start', 'time_end']);
+
+        if (!$date || $hours->isEmpty()) {
+            return $this->window($date, $shiftId);
+        }
+
+        $start = Carbon::parse("$date {$hours->first()->time_start}");
+        $end   = Carbon::parse("$date {$hours->last()->time_end}");
+
+        // Shift malam: jam kerja terakhir jatuh di hari berikutnya
+        if ($end->lessThanOrEqualTo($start)) {
+            $end->addDay();
+        }
+
+        return [$start, $end];
+    }
+
+    /**
+     * Rentang waktu [start, end] sebuah shift pada tanggal tertentu (shift malam lewat tengah malam).
+     */
+    public function window($date, $shiftId): ?array
+    {
         $shift = Shift::find($shiftId);
-        if (!$shift) return $query;
+        if (!$shift || !$date) return null;
 
         $start = Carbon::parse("$date $shift->time_start");
         $end   = Carbon::parse("$date $shift->time_end");
@@ -63,6 +98,6 @@ class FilterService
             $end->addDay();
         }
 
-        return $query->whereBetween($column, [$start, $end]);
+        return [$start, $end];
     }
 }

@@ -14,11 +14,11 @@
         </h3>
         <div class="flex items-center gap-4 text-[10px] font-bold uppercase tracking-widest text-gray-400">
             <span class="flex items-center gap-1.5">
-                <span class="w-3 h-3 rounded-sm bg-emerald-400 inline-block"></span>
+                <span class="w-3 h-3 rounded-sm bg-green-500/50 border-2 border-green-500 inline-block"></span>
                 <span>Normal</span>
             </span>
             <span class="flex items-center gap-1.5">
-                <span class="w-3 h-3 rounded-sm bg-red-400 inline-block"></span>
+                <span class="w-3 h-3 rounded-sm bg-red-500/50 border-2 border-red-500 inline-block"></span>
                 <span>Abnormal</span>
             </span>
             <span class="flex items-center gap-1.5">
@@ -70,15 +70,15 @@
                             const { ctx } = chart;
                             const meta = chart.getDatasetMeta(0);
                             ctx.save();
-                            ctx.font = 'bold 11px sans-serif';
+                            ctx.font = 'bold 16px sans-serif';
                             ctx.textAlign = 'center';
                             ctx.textBaseline = 'middle';
-                            ctx.fillStyle = '#ffffff';
+                            ctx.fillStyle = '#111827';
                             meta.data.forEach((bar, i) => {
                                 const value = durations[i];
                                 if (value === null || value === undefined) return;
                                 // Lewati bar yang terlalu pendek untuk memuat teks
-                                if (bar.base - bar.y < 18) return;
+                                if (bar.base - bar.y < 24) return;
                                 ctx.fillText(Number(value).toFixed(1) + 's', bar.x, (bar.y + bar.base) / 2);
                             });
                             ctx.restore();
@@ -93,11 +93,15 @@
                             datasets: [{
                                 label: 'Cycle Time (s)',
                                 data: durations,
+                                // Gaya sama dengan chart rata-rata per jam: isi transparan + garis tepi
                                 backgroundColor: durations.map(v => v > activeScl
-                                    ? 'rgba(239,68,68,0.80)'
-                                    : 'rgba(34,197,94,0.80)'),
-                                borderRadius: 8,
-                                borderWidth: 0,
+                                    ? 'rgba(239, 68, 68, 0.5)'
+                                    : 'rgba(34, 197, 94, 0.5)'),
+                                borderColor: durations.map(v => v > activeScl
+                                    ? 'rgba(239, 68, 68, 1)'
+                                    : 'rgba(34, 197, 94, 1)'),
+                                borderWidth: 2,
+                                borderRadius: 4,
                                 barPercentage: 0.9,
                                 categoryPercentage: 0.9,
                                 maxBarThickness: 72,
