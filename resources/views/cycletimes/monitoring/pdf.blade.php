@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
     <meta charset="UTF-8">
     <title>Cycle Time Log Report</title>
@@ -82,37 +82,37 @@
 <body>
 
     <div class="no-print" style="text-align: right; margin-bottom: 20px;">
-        <button onclick="window.print()" style="padding: 10px 20px; background: #dc2626; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">Cetak PDF</button>
-        <button onclick="window.close()" style="padding: 10px 20px; background: #6b7280; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; margin-left: 10px;">Tutup</button>
+        <button onclick="window.print()" style="padding: 10px 20px; background: #dc2626; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold;">Print PDF</button>
+        <button onclick="window.close()" style="padding: 10px 20px; background: #6b7280; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; margin-left: 10px;">Close</button>
     </div>
 
     <div class="header">
-        <h1>Laporan Cycle Time Monitoring</h1>
+        <h1>Cycle Time Monitoring Report</h1>
         <p>AISS Central Dashboard</p>
     </div>
 
     <div class="info-box">
         <div class="info-item">
-            <strong>Tanggal</strong>
-            {{ $filterDate ? \Carbon\Carbon::parse($filterDate)->translatedFormat('d F Y') : '-' }}
+            <strong>Date</strong>
+            {{ $filterDate ? \Carbon\Carbon::parse($filterDate)->format('d F Y') : '-' }}
         </div>
         <div class="info-item">
             <strong>Shift</strong>
-            {{ $shift ? $shift->name . ' (' . \Carbon\Carbon::parse($shift->time_start)->format('H:i') . ' - ' . \Carbon\Carbon::parse($shift->time_end)->format('H:i') . ')' : 'Semua Shift' }}
+            {{ $shift ? $shift->name . ' (' . \Carbon\Carbon::parse($shift->time_start)->format('H:i') . ' - ' . \Carbon\Carbon::parse($shift->time_end)->format('H:i') . ')' : 'All Shifts' }}
         </div>
         <div class="info-item">
-            <strong>Mode Aktif</strong>
-            {{ $pattern ? $pattern->name : 'Semua Mode' }}
+            <strong>Pattern</strong>
+            {{ $pattern ? $pattern->name : 'All Patterns' }}
         </div>
         @if($pattern)
         <div class="info-item">
-            <strong>Batas Waktu (UCL / LCL)</strong>
+            <strong>Limits (UCL / LCL)</strong>
             {{ $pattern->max_time }}s / {{ $pattern->min_time }}s
         </div>
         @endif
         <div class="info-item">
             <strong>Total Data</strong>
-            {{ $logs->count() }} Data
+            {{ number_format($logs->count()) }} Records
         </div>
     </div>
 
@@ -120,10 +120,10 @@
         <thead>
             <tr>
                 <th>No</th>
-                <th>Waktu</th>
-                <th>Mode</th>
+                <th>Time</th>
+                <th>Pattern</th>
                 <th>POS</th>
-                <th style="text-align: center;">Durasi (s)</th>
+                <th style="text-align: center;">Duration (s)</th>
                 <th style="text-align: center;">Status</th>
             </tr>
         </thead>
@@ -149,14 +149,14 @@
                 </tr>
             @empty
                 <tr>
-                    <td colspan="6" style="text-align: center; padding: 30px; color: #6b7280;">Tidak ada data yang ditemukan untuk filter ini.</td>
+                    <td colspan="6" style="text-align: center; padding: 30px; color: #6b7280;">No data found for this filter.</td>
                 </tr>
             @endforelse
         </tbody>
     </table>
 
     <script>
-        // Opsional: Otomatis memunculkan dialog print ketika halaman dimuat
+        // Buka dialog print otomatis saat halaman dimuat
         window.onload = function() {
             setTimeout(function() {
                 window.print();

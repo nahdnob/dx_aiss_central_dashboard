@@ -54,7 +54,7 @@ class ExportService
             "Content-Disposition" => "attachment; filename=$filename",
         ];
 
-        $columns = ['Waktu', 'Pattern', 'POS', 'Durasi(s)', 'Status'];
+        $columns = ['Time', 'Pattern', 'POS', 'Duration (s)', 'Status'];
 
         $callback = function () use ($logs, $columns, $posMapping) {
             $file = fopen('php://output', 'w');
@@ -65,7 +65,7 @@ class ExportService
                 $time   = $log->time ? Carbon::parse($log->time)->format('H:i:s') : '-';
 
                 $pos = $posMapping[$log->pattern_id][$log->sensor_id] ?? '-';
-                $sensorName = $pos !== '-' ? $pos : '-';
+                $sensorName = $pos !== '-' ? 'POS ' . $pos : '-';
 
                 fputcsv($file, [
                     $time,
