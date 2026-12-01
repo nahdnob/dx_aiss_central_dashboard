@@ -14,7 +14,7 @@
             </p>
         </div>
         <p class="text-3xl font-extrabold italic text-center tracking-wide">BEST RECORD</p>
-        <p class="text-base font-medium text-center text-gray-400">No Claim since</p>
+        <p class="text-base font-medium text-center text-gray-500">No Claim since</p>
         <a href="javascript:void(0)" id="openCardClaim" class="block text-sm font-bold text-center text-orange-600 hover:underline">
             {{ $lastDay->format('d M Y') }}
         </a>

@@ -10,7 +10,7 @@
                     class="h-16 w-16 rounded-xl object-cover border border-gray-200 bg-gray-50"
                 >
                 <div>
-                    <p class="text-[10px] font-bold tracking-widest text-gray-400 uppercase">Machine</p>
+                    <p class="text-[11px] font-bold tracking-wider text-gray-500 uppercase">Machine</p>
                     <h3 class="text-lg font-bold text-gray-900">{{ $machine->asset_name }}</h3>
                     <p class="font-mono text-sm text-gray-500">{{ $machine->asset_no }}</p>
                 </div>
@@ -18,11 +18,11 @@
 
             <div class="grid grid-cols-2 gap-3 text-sm sm:min-w-[280px]">
                 <div class="rounded-xl bg-gray-50 px-3 py-2">
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-gray-400">Model</p>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-gray-500">Model</p>
                     <p class="mt-1 font-semibold text-gray-700">{{ $machine->model ?? '-' }}</p>
                 </div>
                 <div class="rounded-xl bg-gray-50 px-3 py-2">
-                    <p class="text-[10px] font-bold uppercase tracking-widest text-gray-400">Manufacturer</p>
+                    <p class="text-[11px] font-bold uppercase tracking-wider text-gray-500">Manufacturer</p>
                     <p class="mt-1 font-semibold text-gray-700">{{ $machine->manufacturer ?? '-' }}</p>
                 </div>
             </div>

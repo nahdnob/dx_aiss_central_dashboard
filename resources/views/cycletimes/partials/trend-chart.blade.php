@@ -19,14 +19,14 @@
                 <span class="text-sm font-bold text-slate-700 uppercase">{{ $title }}</span>
             </h3>
             @if ($subtitle)
-                <p class="mt-0.5 ml-[18px] text-[11px] text-gray-400">{{ $subtitle }}</p>
+                <p class="mt-0.5 ml-[18px] text-[11px] text-gray-500">{{ $subtitle }}</p>
             @endif
         </div>
 
         @if (count($data) > 0)
             <div class="flex flex-wrap items-center gap-3">
                 {{-- Filter POS --}}
-                <label class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+                <label class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-500">
                     Pos
                     <select data-trend-pos class="rounded-lg border border-gray-300 bg-white py-1 pl-2 pr-7 text-xs font-semibold text-gray-700 shadow-sm hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-sky-400">
                         <option value="">All</option>
@@ -36,7 +36,7 @@
                     </select>
                 </label>
                 {{-- Periode moving average --}}
-                <label class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-gray-400" title="Moving average of the last N readings">
+                <label class="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-gray-500" title="Moving average of the last N readings">
                     MA
                     <select data-trend-ma class="rounded-lg border border-gray-300 bg-white py-1 pl-2 pr-7 text-xs font-semibold text-gray-700 shadow-sm hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-sky-400">
                         @foreach ($maOptions as $value => $label)
@@ -51,8 +51,8 @@
     @if (count($data) > 0)
         {{-- Ringkasan data yang sedang ditampilkan (ikut filter POS) + legenda --}}
         <div class="px-4 pt-3 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 shrink-0">
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-500" data-trend-stats></div>
-            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-500 tabular-nums" data-trend-stats></div>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold uppercase tracking-wider text-gray-500">
                 <span class="flex items-center gap-1.5" title="Values above the chart scale, drawn at the top edge"><span class="w-0 h-0 border-x-[5px] border-x-transparent border-b-[8px] border-b-gray-400 inline-block"></span> Off-scale</span>
                 <span class="flex items-center gap-1.5"><span class="w-6 border-t-[3px] border-sky-500 inline-block"></span> MA</span>
                 <span class="flex items-center gap-1.5"><span class="w-6 border-t-2 border-dashed border-emerald-600 inline-block"></span> Target</span>
@@ -77,6 +77,7 @@
 
 @pushOnce('scripts', 'chartjs-cdn')
     <script src="{{ asset('vendor/chartjs/chart.umd.min.js') }}"></script>
+    <script src="{{ asset('vendor/chartjs/chart-defaults.js') }}"></script>
     <script src="{{ asset('vendor/chartjs/chartjs-plugin-annotation.min.js') }}"></script>
 @endPushOnce
 
@@ -216,7 +217,7 @@
                                     min: 0,
                                     max: Math.max(rows.length - 1, 1),
                                     ticks: {
-                                        font: { size: 10 }, color: '#6b7280', maxTicksLimit: 12, maxRotation: 0,
+                                        font: { size: 11 }, color: '#6b7280', maxTicksLimit: 12, maxRotation: 0,
                                         // Label jam hanya untuk indeks yang benar-benar ada (hindari angka "5000")
                                         callback: v => Number.isInteger(v) && rows[v] ? rows[v].x : '',
                                     },
@@ -226,7 +227,7 @@
                                     beginAtZero: true,
                                     max: yMax,
                                     grid: { color: '#f3f4f6' },
-                                    ticks: { font: { size: 10, weight: 'bold' }, color: '#9ca3af', callback: v => v + 's' },
+                                    ticks: { font: { size: 11, weight: 'bold' }, color: '#6b7280', callback: v => v + 's' },
                                 },
                             },
                             plugins: {

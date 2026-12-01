@@ -44,7 +44,7 @@
                                     {{ $active->pivot->pos }}
                                 </span>
                                 <span @class([
-                                    'text-[10px] leading-none',
+                                    'text-[11px] leading-none',
                                     'text-gray-400'           => $active->pivot->cycle == 1,
                                     'font-bold text-amber-600' => $active->pivot->cycle != 1,
                                 ]) title="Cycle: {{ $active->pivot->cycle }} barang per pembacaan">×{{ $active->pivot->cycle }}</span>
@@ -60,13 +60,13 @@
                 @endforeach
                 {{-- Cycle/Tact --}}
                 <td class="px-2 py-3 text-center whitespace-nowrap font-mono text-xs text-gray-700">
-                    {{ $item->cycle_time }}<span class="text-gray-400">s</span>
+                    {{ $item->cycle_time }}<span class="text-gray-500">s</span>
                 </td>
                 {{-- Threshold (LCL – UCL) --}}
                 <td class="px-2 py-3 text-center whitespace-nowrap font-mono text-xs text-gray-700">
-                    {{ $item->min_time }}<span class="text-gray-400">s</span>
+                    {{ $item->min_time }}<span class="text-gray-500">s</span>
                     <span class="mx-0.5 text-gray-300">–</span>
-                    {{ $item->max_time }}<span class="text-gray-400">s</span>
+                    {{ $item->max_time }}<span class="text-gray-500">s</span>
                 </td>
                 {{-- Except Time --}}
                 <td class="px-2 py-3 text-center whitespace-nowrap" title="Data dengan durasi di bawah {{ $item->except_time }}s tidak ditampilkan">

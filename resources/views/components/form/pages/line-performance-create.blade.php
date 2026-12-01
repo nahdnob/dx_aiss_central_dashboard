@@ -5,7 +5,7 @@
             @csrf
             <div class="flex flex-col sm:flex-row gap-3 items-end">
                 <div class="flex-1 min-w-0">
-                    <label for="line-performance-month" class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase mb-1">Month</label>
+                    <label for="line-performance-month" class="block text-[11px] font-bold tracking-wider text-gray-500 uppercase mb-1">Month</label>
                     <div class="relative">
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                             <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -22,7 +22,7 @@
                 </div>
 
                 <div class="flex-1 min-w-0">
-                    <label for="line-performance-year" class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase mb-1">Year</label>
+                    <label for="line-performance-year" class="block text-[11px] font-bold tracking-wider text-gray-500 uppercase mb-1">Year</label>
                     <div class="relative">
                         <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                             <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">

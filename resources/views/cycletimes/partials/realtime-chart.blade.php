@@ -12,7 +12,7 @@
             <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
             <span class="text-sm font-bold text-slate-700 uppercase">Real-time Performance Chart</span>
         </h3>
-        <div class="flex items-center gap-4 text-[10px] font-bold uppercase tracking-widest text-gray-400">
+        <div class="flex items-center gap-4 text-[11px] font-bold uppercase tracking-wider text-gray-500">
             <span class="flex items-center gap-1.5">
                 <span class="w-3 h-3 rounded-sm bg-green-500/50 border-2 border-green-500 inline-block"></span>
                 <span>Normal</span>
@@ -45,6 +45,7 @@
 
 @pushOnce('scripts', 'chartjs-cdn')
     <script src="{{ asset('vendor/chartjs/chart.umd.min.js') }}"></script>
+    <script src="{{ asset('vendor/chartjs/chart-defaults.js') }}"></script>
     <script src="{{ asset('vendor/chartjs/chartjs-plugin-annotation.min.js') }}"></script>
 @endPushOnce
 
@@ -115,11 +116,11 @@
                                     beginAtZero: true,
                                     max: activeMaxTime > 0 ? activeMaxTime + 5 : undefined,
                                     grid: { color: '#f3f4f6', drawBorder: false },
-                                    ticks: { font: { size: 10, weight: 'bold' }, color: '#9ca3af', callback: v => v + 's' },
+                                    ticks: { font: { size: 11, weight: 'bold' }, color: '#6b7280', callback: v => v + 's' },
                                 },
                                 x: {
                                     grid: { display: false },
-                                    ticks: { font: { size: 10, weight: '600' }, color: '#4b5563' }
+                                    ticks: { font: { size: 11, weight: '600' }, color: '#4b5563' }
                                 }
                             },
                             plugins: {
@@ -151,7 +152,7 @@
                                                 position: 'end',
                                                 backgroundColor: 'rgba(239,68,68,0.85)',
                                                 color: '#fff',
-                                                font: { size: 10, weight: 'bold' },
+                                                font: { size: 11, weight: 'bold' },
                                                 padding: { x: 8, y: 4 },
                                                 borderRadius: 6,
                                             }

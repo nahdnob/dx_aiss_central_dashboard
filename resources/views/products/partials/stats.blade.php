@@ -48,7 +48,7 @@
             'gap'   => 'gap-2.5',
             'box'   => 'w-9 h-9 rounded-lg',
             'svg'   => 'w-5 h-5',
-            'label' => 'text-[9px] tracking-wider',
+            'label' => 'text-[10px] tracking-wider',
             'value' => 'mt-0.5 text-base 2xl:text-xl',
         ]
         : [
@@ -57,7 +57,7 @@
             'gap'   => 'gap-3',
             'box'   => 'w-11 h-11 rounded-xl',
             'svg'   => 'w-6 h-6',
-            'label' => 'text-[10px] tracking-widest',
+            'label' => 'text-[11px] tracking-wider',
             'value' => 'mt-1 text-2xl',
         ];
 @endphp
@@ -74,7 +74,7 @@
                     </svg>
                 </div>
                 <div class="min-w-0">
-                    <p class="{{ $ui['label'] }} font-bold text-gray-400 uppercase whitespace-nowrap truncate">{{ $card['label'] }}</p>
+                    <p class="{{ $ui['label'] }} font-bold text-gray-500 uppercase whitespace-nowrap truncate">{{ $card['label'] }}</p>
                     <p class="{{ $ui['value'] }} font-extrabold tracking-tight truncate {{ $c['text'] }}" title="{{ $card['value'] }}">{{ $card['value'] }}</p>
                 </div>
             </div>

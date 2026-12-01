@@ -42,7 +42,7 @@
                             Open
                         </a>
                     @else
-                        <span class="text-gray-400 text-xs">—</span>
+                        <span class="text-gray-500 text-xs">—</span>
                     @endif
                 </td>
                 <td class="px-5 py-4">

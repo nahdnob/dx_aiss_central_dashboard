@@ -39,6 +39,6 @@
     </div>
 
     @if(!$slot->isEmpty())
-        <p class="mt-4 text-center text-[11px] text-gray-400">{{ $slot }}</p>
+        <p class="mt-4 text-center text-[11px] text-gray-500">{{ $slot }}</p>
     @endif
 @endif

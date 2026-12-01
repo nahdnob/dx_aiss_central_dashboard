@@ -15,7 +15,7 @@
 
 <div {{ $attributes->only('class')->merge(['class' => 'flex-1 min-w-0']) }}>
     @if ($label)
-        <label for="{{ $id }}" class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase mb-1">
+        <label for="{{ $id }}" class="block text-[11px] font-bold tracking-wider text-gray-500 uppercase mb-1">
             {{ $label }}
             @if ($required)
                 <span class="text-red-500">*</span>

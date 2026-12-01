@@ -16,8 +16,8 @@
 
     {{-- Sensor Positions --}}
     <div>
-        <p class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase mb-1">Sensor Positions</p>
-        <p class="mb-3 text-xs text-gray-400">Centang sensor yang dipakai. Cycle adalah jumlah barang dalam satu pembacaan; durasi akan dibagi nilai Cycle.</p>
+        <p class="block text-[11px] font-bold tracking-wider text-gray-500 uppercase mb-1">Sensor Positions</p>
+        <p class="mb-3 text-xs text-gray-500">Centang sensor yang dipakai. Cycle adalah jumlah barang dalam satu pembacaan; durasi akan dibagi nilai Cycle.</p>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             @foreach ($sensors as $sensor)
@@ -37,13 +37,13 @@
                     </label>
 
                     <div class="flex items-end gap-2 shrink-0 transition-opacity" :class="on ? '' : 'opacity-40'">
-                        <label class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase">
+                        <label class="block text-[11px] font-bold tracking-wider text-gray-500 uppercase">
                             Pos
                             <input type="number" name="sensors[{{ $sensor->id }}][pos]" value="{{ $active?->pivot->pos }}"
                                    min="1" placeholder="-" :disabled="!on" :required="on"
                                    class="mt-1 block w-16 h-9 text-sm text-center text-gray-700 bg-white border border-gray-300 rounded-lg shadow-sm hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed">
                         </label>
-                        <label class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase">
+                        <label class="block text-[11px] font-bold tracking-wider text-gray-500 uppercase">
                             Cycle
                             <input type="number" name="sensors[{{ $sensor->id }}][cycle]" value="{{ $active?->pivot->cycle ?? 1 }}"
                                    min="1" title="Jumlah barang per pembacaan" :disabled="!on" :required="on"
@@ -68,6 +68,6 @@
                 :value="$pattern?->except_time ?? 0" :required="true"
                 title="Data dengan durasi di bawah nilai ini dianggap sampah dan tidak ditampilkan" />
         </div>
-        <p class="mt-2 text-xs text-gray-400">Except Time: data dengan durasi di bawah nilai ini tidak ditampilkan di chart (maksimal sama dengan Min / LCL).</p>
+        <p class="mt-2 text-xs text-gray-500">Except Time: data dengan durasi di bawah nilai ini tidak ditampilkan di chart (maksimal sama dengan Min / LCL).</p>
     </div>
 </div>

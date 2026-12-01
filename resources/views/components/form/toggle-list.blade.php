@@ -11,8 +11,8 @@
 
 <div class="flex flex-col overflow-hidden h-full">
     <div class="flex items-center justify-between mb-2">
-        <label class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase">{{ $label }}</label>
-        <span class="text-[10px] text-gray-400">Toggle to connect</span>
+        <label class="block text-[11px] font-bold tracking-wider text-gray-500 uppercase">{{ $label }}</label>
+        <span class="text-[11px] text-gray-500">Toggle to connect</span>
     </div>
 
     {{-- Search --}}
@@ -45,7 +45,7 @@
                 <div class="flex flex-col flex-1 min-w-0">
                     <span class="text-sm font-semibold text-gray-800 truncate">{{ $nameVal }}</span>
                     @if($subVal)
-                        <span class="text-xs text-gray-400 truncate">{{ $subVal }}</span>
+                        <span class="text-xs text-gray-500 truncate">{{ $subVal }}</span>
                     @endif
                 </div>
                 <div class="relative shrink-0">
@@ -64,7 +64,7 @@
                 </div>
             </label>
         @empty
-            <div class="px-4 py-6 text-center text-sm text-gray-400">No data available</div>
+            <div class="px-4 py-6 text-center text-sm text-gray-500">No data available</div>
         @endforelse
     </div>
 </div>

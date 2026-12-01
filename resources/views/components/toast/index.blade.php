@@ -127,7 +127,7 @@
 
         <button
             onclick="closeToast()"
-            class="text-gray-400 {{ $styles[$type]['hover'] }}">
+            class="text-gray-500 {{ $styles[$type]['hover'] }}">
 
             <svg class="w-5 h-5"
                  fill="none"

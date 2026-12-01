@@ -1,7 +1,7 @@
 {{-- Params: $patterns (wajib), $activePattern, $class --}}
 @php
     $activePattern = $activePattern ?? null;
-    $labelClass = 'block text-[10px] font-bold tracking-widest text-gray-400 uppercase mb-1.5 ml-1';
+    $labelClass = 'block text-[11px] font-bold tracking-wider text-gray-500 uppercase mb-1.5 ml-1';
     $boxClass   = 'border border-gray-200 rounded-lg px-4 py-2 text-sm bg-gray-50';
 @endphp
 

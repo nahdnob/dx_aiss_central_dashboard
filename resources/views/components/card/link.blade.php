@@ -41,7 +41,7 @@
             {{ $slot }}
         </div>
         <div>
-            <p class="text-[10px] font-bold tracking-widest text-gray-400 uppercase">{{ $eyebrow }}</p>
+            <p class="text-[11px] font-bold tracking-wider text-gray-500 uppercase">{{ $eyebrow }}</p>
             <p class="text-base font-bold text-gray-900">{{ $title }}</p>
             @if ($description)
                 <p class="text-xs text-gray-500 mt-0.5">{{ $description }}</p>

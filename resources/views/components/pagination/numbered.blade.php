@@ -28,7 +28,7 @@
                 <a href="{{ $paginator->url(1) }}"
                    class="px-3 py-1.5 text-xs font-semibold text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition">1</a>
                 @if ($start > 2)
-                    <span class="px-1 text-xs text-gray-400">…</span>
+                    <span class="px-1 text-xs text-gray-500">…</span>
                 @endif
             @endif
 
@@ -45,7 +45,7 @@
             {{-- Halaman terakhir --}}
             @if ($end < $last)
                 @if ($end < $last - 1)
-                    <span class="px-1 text-xs text-gray-400">…</span>
+                    <span class="px-1 text-xs text-gray-500">…</span>
                 @endif
                 <a href="{{ $paginator->url($last) }}"
                    class="px-3 py-1.5 text-xs font-semibold text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50 transition">{{ $last }}</a>

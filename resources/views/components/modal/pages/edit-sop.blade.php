@@ -44,7 +44,7 @@
                         name="sop_file" label="SOP File"
                         accept=".pdf,.doc,.docx,.xlsx,.xls,.ppt,.pptx"
                         :placeholder="$link ? basename($link) : 'No file selected'" />
-                    <p class="mt-1 text-xs text-gray-400">
+                    <p class="mt-1 text-xs text-gray-500">
                         PDF, Word, Excel, or PowerPoint · max 10 MB. Leave empty to keep the current file.
                         @if ($link)
                             <a href="{{ \Illuminate\Support\Facades\Storage::url($link) }}" target="_blank" rel="noopener" class="text-sky-600 hover:underline">View current file</a>
@@ -56,7 +56,7 @@
                     :id="'ra-edit-' . $itemId"
                     :risk-assessments="$riskAssessments"
                     :selected="$item->activeRiskAssessment">
-                    <p class="mt-1 text-xs text-gray-400">Optional. Link this SOP to its active risk assessment.</p>
+                    <p class="mt-1 text-xs text-gray-500">Optional. Link this SOP to its active risk assessment.</p>
                 </x-form.risk-assessment-dropdown>
             </div>
 
