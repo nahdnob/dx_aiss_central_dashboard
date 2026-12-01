@@ -14,22 +14,20 @@ use function Symfony\Component\Clock\now;
 
 class ProductService
 {
+    /**
+     * Data tabel WIP untuk dashboard. HANYA MEMBACA (tidak menulis ke product_ins) agar
+     * request web tidak pernah bentrok (deadlock) dengan sync terjadwal. Produk yang sudah
+     * lewat proses ditutup oleh closeFinishedProducts() yang dijalankan command sync.
+     */
     public function get(){
 
-        $this->closeSkippedProducts();
-
-        $products = ProductIn::select('part_id', 'part_number', 'time_in', 'quantity', 'created_at')
-                             ->whereNull('product_out_id')
-                             ->where('is_processed', 0)
-                             ->orderBy('time_in', 'desc')
-                             ->get()
-                             ->toArray();
+        $products = $this->openProducts();
 
         if (empty($products)) {
             return [];
         }
 
-        $statusApplied = $this->applyStatus($products);
+        [$statusApplied] = $this->applyStatus($products);
 
         if (empty($statusApplied)) {
             return [];
@@ -38,8 +36,35 @@ class ProductService
         return $this->groupProducts($statusApplied);
     }
 
-    public function sync(){
+    /**
+     * Tandai product_in yang sudah selesai sebagai is_processed = 1:
+     *  1. terlewat FIFO (part number Final Assy sudah berganti), dan
+     *  2. sudah melewati semua tahap WIP (kumulatif qty > 740).
+     * Dipanggil dari command sync di dalam ProductWriteLock, bukan dari request web.
+     */
+    public function closeFinishedProducts(): int
+    {
+        $closed = $this->closeSkippedProducts();
 
+        [, $overflow] = $this->applyStatus($this->openProducts());
+
+        foreach (array_chunk($overflow, 500) as $partIds) {
+            $closed += ProductIn::whereIn('part_id', $partIds)
+                ->where('is_processed', 0)
+                ->update(['is_processed' => 1]);
+        }
+
+        return $closed;
+    }
+
+    private function openProducts(): array
+    {
+        return ProductIn::select('part_id', 'part_number', 'time_in', 'quantity', 'created_at')
+            ->whereNull('product_out_id')
+            ->where('is_processed', 0)
+            ->orderBy('time_in', 'desc')
+            ->get()
+            ->toArray();
     }
 
     /**
@@ -53,8 +78,10 @@ class ProductService
      * Selama kalibrasi, data Final Assy / WIP belum lengkap sehingga perbandingan
      * part number bisa salah dan menutup WIP yang sebenarnya masih berjalan.
      */
-    private function closeSkippedProducts(): void
+    private function closeSkippedProducts(): int
     {
+        $closed = 0;
+
         $lineIds = ProductIn::whereNull('product_out_id')
             ->where('is_processed', 0)
             ->distinct()
@@ -85,18 +112,25 @@ class ProductService
                 continue;
             }
 
-            ProductIn::where('line_id', $lineId)
+            $closed += ProductIn::where('line_id', $lineId)
                 ->whereNull('product_out_id')
                 ->where('is_processed', 0)
                 ->where('time_in', '<', $oldestCurrent)
                 ->update(['is_processed' => 1]);
         }
+
+        return $closed;
     }
 
+    /**
+     * Beri status tahap WIP berdasarkan kumulatif qty (terbaru → terlama).
+     * Return [baris dengan status, part_id yang sudah melewati semua tahap].
+     */
     private function applyStatus(array $products): array {
 
-        $results = [];
-        $count   = 0;
+        $results  = [];
+        $overflow = [];
+        $count    = 0;
 
         foreach ($products as $product)
         {
@@ -113,7 +147,7 @@ class ProductService
             };
 
             if (!$status) {
-                ProductIn::where('part_id', $product['part_id'])->update(['is_processed' => 1]);
+                $overflow[] = $product['part_id'];
                 continue;
             }
 
@@ -127,7 +161,7 @@ class ProductService
             $count = $next;
         }
 
-        return $results;
+        return [$results, $overflow];
     }
 
     private function groupProducts(array $items): array

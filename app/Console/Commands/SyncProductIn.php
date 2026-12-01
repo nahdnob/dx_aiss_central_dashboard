@@ -2,7 +2,9 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Dashboard\ProductService;
 use App\Services\Production\ProductInService;
+use App\Services\Production\ProductWriteLock;
 
 use Illuminate\Console\Command;
 
@@ -27,7 +29,7 @@ class SyncProductIn extends Command
     /**
      * Execute the console command.
      */
-    public function handle(ProductInService $service): int {
+    public function handle(ProductInService $service, ProductService $products, ProductWriteLock $lock): int {
 
         Log::info('[PRODUCT-IN][START]', [
             
@@ -36,11 +38,18 @@ class SyncProductIn extends Command
         ]);
 
         try {
-            $result = $service->sync(); // optional: return count
-
-            Log::info('[PRODUCT-IN][SUCCESS]', [
-                'processed' => $result,
+            // Semua penulisan product_ins lewat kunci bersama (tidak bentrok dengan sync lain)
+            $result = $lock->run(fn () => [
+                'processed' => $service->sync(),
+                'closed'    => $products->closeFinishedProducts(),
             ]);
+
+            if ($result === null) {
+                Log::info('[PRODUCT-IN][SKIPPED] product_ins sedang dipakai proses lain');
+                return self::SUCCESS;
+            }
+
+            Log::info('[PRODUCT-IN][SUCCESS]', $result);
 
             return self::SUCCESS;
 
