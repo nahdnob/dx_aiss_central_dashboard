@@ -113,6 +113,7 @@
                         'class'   => 'min-h-[320px] xl:flex-1',
                         'data'    => $trendData,
                         'pattern' => $activePattern,
+                        'pointRadius' => 1.5,    // titik lebih kecil di Home (card lebih pendek)
                     ])
                 </div>
             </div>

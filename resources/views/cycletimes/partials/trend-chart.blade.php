@@ -1,6 +1,7 @@
-{{-- Params: $data (wajib), $pattern, $chartId, $height, $fill, $class, $title, $subtitle --}}
+{{-- Params: $data (wajib), $pattern, $chartId, $height, $fill, $class, $title, $subtitle, $pointRadius --}}
 @php
     $pattern  = $pattern ?? null;
+    $pointRadius = $pointRadius ?? 2.5;    // radius titik scatter (px)
     $chartId  = $chartId ?? 'scatterChart';
     $height   = $height ?? 'h-96';
     $fill     = $fill ?? false; // true: chart mengisi tinggi card (card diberi tinggi dari luar)
@@ -88,6 +89,7 @@
                 const CdnChart = window.Chart;
                 const chartId  = @json($chartId);
                 const raw      = @json($data);
+                const RADIUS   = @json($pointRadius);
                 const target   = {{ $pattern?->cycle_time ?? 0 }};
                 const ucl      = {{ $pattern?->max_time ?? 0 }};
                 const lcl      = {{ $pattern?->min_time ?? 0 }};
@@ -160,10 +162,10 @@
                             .map(d => (yMax && d.y > yMax ? 'triangle' : 'circle'));
 
                         const sets = [
-                            { label: 'Normal', data: point('normal'), backgroundColor: COLOR.normal, pointRadius: 2.5, pointHoverRadius: 5, order: 3 },
-                            { label: 'Low',    data: point('low'),    backgroundColor: COLOR.low,    pointRadius: 2.5, pointHoverRadius: 5, order: 2 },
-                            { label: 'High',   data: point('high'),   backgroundColor: COLOR.high,   pointRadius: 2.5,
-                              pointStyle: highStyles, pointHoverRadius: 5, order: 1 },
+                            { label: 'Normal', data: point('normal'), backgroundColor: COLOR.normal, pointRadius: RADIUS, pointHoverRadius: RADIUS * 2, order: 3 },
+                            { label: 'Low',    data: point('low'),    backgroundColor: COLOR.low,    pointRadius: RADIUS, pointHoverRadius: RADIUS * 2, order: 2 },
+                            { label: 'High',   data: point('high'),   backgroundColor: COLOR.high,   pointRadius: RADIUS,
+                              pointStyle: highStyles, pointHoverRadius: RADIUS * 2, order: 1 },
                         ];
 
                         if (maSize > 0) {
