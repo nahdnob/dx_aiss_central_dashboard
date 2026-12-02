@@ -7,8 +7,7 @@ use App\Models\ProductIn;
 use App\Models\SensorHistory;
 
 /**
- * Ringkasan analisis cycle time untuk satu shift: qty produksi vs siklus CT,
- * normal/abnormal, dan statistik per POS.
+ * Analisis CT 1 shift: qty produksi vs CT, normal / abnormal, statistik per POS.
  */
 class AnalysisService
 {
@@ -16,19 +15,20 @@ class AnalysisService
 
     public function get(?int $lineId, ?Pattern $pattern, $date, $shiftId): array
     {
-        // Jam kerja shift (work_hours); dipakai untuk Qty In dan pembacaan CT agar perbandingan setara
+        // 1. Time window = jam kerja shift (work_hours), dipakai untuk qty & CT agar setara
         $window = $this->filterService->workWindow($date, $shiftId);
 
         if (!$window || !$pattern) {
             return $this->empty();
         }
 
+        // 2. Parameter pattern
         $posLabels = $pattern->posLabels();               // [sensor_id => 'POS n']
         $posCount  = max(count($posLabels), 1);
-        $maxTime   = (float) $pattern->max_time;
-        $minTime   = (float) $pattern->min_time;
+        $maxTime   = (float) $pattern->max_time;          // UCL
+        $minTime   = (float) $pattern->min_time;          // LCL
 
-        // ── Pembacaan sensor (filter sama dengan scatter: di atas except_time) ──
+        // 3. Agregat sensor_histories per sensor (di atas except_time)
         $perSensor = SensorHistory::query()
             ->where('line_id', $lineId)
             ->where('pattern_id', $pattern->id)
@@ -48,7 +48,7 @@ class AnalysisService
             ->get()
             ->keyBy('sensor_id');
 
-        // Statistik per POS (urut POS, termasuk POS tanpa data)
+        // 4. Statistik per POS (urut POS, termasuk POS tanpa data)
         $positions = $pattern->sensors
             ->sortBy(fn ($s) => (int) $s->pivot->pos)
             ->map(function ($sensor) use ($perSensor, $posLabels, $pattern) {
@@ -56,7 +56,7 @@ class AnalysisService
                 $total  = (int) ($row->total ?? 0);
                 $normal = (int) ($row->normal ?? 0);
                 $avg    = $row?->avg !== null ? (float) $row->avg : null;
-                $cycle  = max((int) $sensor->pivot->cycle, 1); // jumlah barang per pembacaan
+                $cycle  = max((int) $sensor->pivot->cycle, 1); // pcs per pembacaan
 
                 return [
                     'label'      => $posLabels[$sensor->id] ?? $sensor->name,
@@ -73,22 +73,23 @@ class AnalysisService
                     'min'        => $row?->min !== null ? round((float) $row->min, 2) : null,
                     'max'        => $row?->max !== null ? round((float) $row->max, 2) : null,
                     'std'        => $row?->std !== null ? round((float) $row->std, 2) : null,
-                    // Koefisien variasi: makin kecil makin stabil
+                    // CV (std / avg): makin kecil makin stabil
                     'cv'         => $avg && $row?->std !== null ? round($row->std / $avg * 100, 1) : null,
-                    // Rata-rata dibanding standar cycle time (> 100% = lebih lambat dari standar)
+                    // Avg vs standar CT (> 100% = lebih lambat)
                     'vs_target'  => $avg && $pattern->cycle_time > 0 ? round($avg / $pattern->cycle_time * 100, 1) : null,
                 ];
             })
             ->values();
 
+        // 5. Total pembacaan normal / abnormal
         $readings = $positions->sum('total');
         $normal   = $positions->sum('normal');
         $abnormal = $readings - $normal;
 
-        // POS paling lambat (rata-rata tertinggi) = kandidat bottleneck
+        // 6. Bottleneck = POS dengan avg tertinggi
         $bottleneck = $positions->filter(fn ($p) => $p['avg'] !== null)->sortByDesc('avg')->first();
 
-        // ── Qty produksi (Product In, satuan pcs) pada shift yang sama ──
+        // 7. Qty produksi (product_ins, pcs) di time window yang sama
         $productIn = ProductIn::query()
             ->where('line_id', $lineId)
             ->whereBetween('time_in', $window)
@@ -97,15 +98,16 @@ class AnalysisService
 
         $qty = (int) $productIn->qty;
 
-        // Pcs terbaca CT = median pcs antar-POS (pembacaan × cycle), tahan terhadap 1 sensor yang bermasalah
+        // 8. Pcs terbaca CT = median pcs antar-POS (tahan 1 sensor bermasalah)
         $pcsPerPos = $positions->pluck('pcs')->filter()->values();
         $ctPcs     = $pcsPerPos->isNotEmpty() ? (int) round($pcsPerPos->median()) : 0;
 
-        // Cakupan tiap POS terhadap qty (100% = jumlah pcs terbaca sama dengan qty)
+        // 9. Coverage per POS = pcs terbaca / qty (100% = sama)
         $positions = $positions->map(fn ($p) => $p + [
             'coverage' => $qty > 0 ? round($p['pcs'] / $qty * 100, 1) : null,
         ]);
 
+        // 10. Hasil
         return [
             'hasData'      => $readings > 0 || $qty > 0,
             'posCount'     => $posCount,
@@ -127,6 +129,9 @@ class AnalysisService
         ];
     }
 
+    /**
+     * Hasil kosong (tidak ada pattern / time window).
+     */
     private function empty(): array
     {
         return [

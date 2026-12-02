@@ -5,6 +5,9 @@ namespace App\Services\Dashboard;
 use App\Models\Pattern;
 use Illuminate\Database\Eloquent\Collection;
 
+/**
+ * Daftar pattern per line.
+ */
 class PatternService
 {
     public function get(int $lineId): Collection

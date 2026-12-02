@@ -8,8 +8,14 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Alokasi FIFO: 1 product_out menutup product_ins tertua dengan part number sama.
+ */
 class FifoService
 {
+    /**
+     * Return: product_ins yang teralokasi (kosong jika stok tidak cukup).
+     */
     public function process(ProductOut $productOut): Collection
     {
         return DB::transaction(function () use ($productOut) {
@@ -18,6 +24,7 @@ class FifoService
             $used     = 0;
             $usedRows = collect();
 
+            // 1. Kandidat: product_ins belum terpakai, time_in <= time_out, urut terlama (lock row)
             $productIns = ProductIn::where('part_number', $productOut->part_number)
                 ->whereNull('product_out_id')
                 ->where('line_id', $productOut->line_id)
@@ -28,6 +35,7 @@ class FifoService
                 ->lockForUpdate()
                 ->get();
 
+            // 2. Ambil sampai qty terpenuhi
             foreach ($productIns as $pi) {
                 if ($used >= $needed) {
                     break;
@@ -36,6 +44,7 @@ class FifoService
                 $usedRows->push($pi);
             }
 
+            // 3. Stok kurang → batal (di-retry di sync berikutnya)
             if ($used < $needed) {
                 Log::warning('FIFO gagal: stok tidak cukup', [
                     'product_out_id' => $productOut->id,
@@ -47,6 +56,7 @@ class FifoService
                 return collect(); // kosong, bukan false
             }
 
+            // 4. Tandai product_ins terpakai
             foreach ($usedRows as $pi) {
                 $pi->update([
                     'product_out_id' => $productOut->id,

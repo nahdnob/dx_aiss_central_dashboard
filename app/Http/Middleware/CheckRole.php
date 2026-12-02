@@ -6,20 +6,21 @@ use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
+/**
+ * Batasi route berdasarkan role user. Pemakaian: ->middleware('role:admin,leader')
+ */
 class CheckRole
 {
     public function handle(Request $request, Closure $next, ...$roles): Response {
-        
+
         $user = $request->user();
 
-        // Cek apakah user memiliki role yang diizinkan
+        // 1. Role tidak diizinkan → 403
         if (!$user || !in_array($user->role, $roles)) {
-
-            // Jika tidak memiliki role yang diizinkan, redirect ke halaman 403
             abort(403, 'Akses ditolak. anda tidak memiliki akses ke halaman ini.');
         }
 
-        // Lanjutkan ke request berikutnya
+        // 2. Lanjut ke request berikutnya
         return $next($request);
     }
 }

@@ -4,6 +4,9 @@ namespace App\Services\Sensor;
 
 use App\Models\Pattern;
 
+/**
+ * Batas CT pattern: UCL = max_time, LCL = min_time.
+ */
 class SensorLimitService
 {
     public function get(int $patternId): array

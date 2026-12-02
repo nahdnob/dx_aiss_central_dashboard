@@ -5,17 +5,22 @@ namespace App\Http\Controllers;
 use App\Models\Line;
 use Illuminate\Http\Request;
 
+/**
+ * Pilih line aktif (disimpan di session).
+ */
 class LineController extends Controller
 {
     /**
-     * Simpan pilihan line ke session (bisa oleh tamu maupun user login).
+     * Simpan line terpilih ke session (tamu maupun user login).
      */
     public function select(Request $request)
     {
+        // 1. Validasi
         $request->validate([
             'line_id' => 'required|exists:lines,id',
         ]);
 
+        // 2. Simpan id & nama line ke session
         $line = Line::findOrFail($request->line_id);
 
         session([
@@ -23,7 +28,7 @@ class LineController extends Controller
             'selected_line_name' => $line->name,
         ]);
 
-        // Kembali ke halaman asal; default ke Home
+        // 3. Kembali ke halaman asal, default Home
         return redirect()->back(fallback: route('dashboards.index'))
             ->with('success', "{$line->name} berhasil dipilih.");
     }

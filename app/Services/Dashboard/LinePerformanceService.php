@@ -4,10 +4,14 @@ namespace App\Services\Dashboard;
 
 use App\Models\LinePerformance;
 
+/**
+ * Data chart line performance (OEE) 3 bulan terakhir.
+ */
 class LinePerformanceService
 {
     public function get(): array
     {
+        // 1. 3 bulan terakhir, lalu dibalik → urut lama ke baru
         $linePerformances = LinePerformance::orderBy('year', 'desc')
                                            ->orderByRaw("FIELD(month,'January','February','March','April','May','June','July','August','September','October','November','December') DESC")
                                            ->take(3)
@@ -15,6 +19,7 @@ class LinePerformanceService
                                            ->reverse()
                                            ->values();
 
+        // 2. Label sumbu X, mis. "Jan 26"
         $labels = $linePerformances->map(function ($item) {
             return substr($item->month, 0, 3) . ' ' . substr($item->year, -2);
         });
@@ -22,6 +27,7 @@ class LinePerformanceService
         $actual = $linePerformances->pluck('actual');
         $target = $linePerformances->pluck('target');
 
+        // 3. Stack chart: minus OEE = target - actual, allowed time = sisa sampai 100%
         $minusOee = $target->map(function ($t, $i) use ($actual) {
             return max($t - $actual[$i], 0);
         });

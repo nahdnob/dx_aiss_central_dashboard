@@ -7,13 +7,21 @@ use App\Models\Ncd;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 
+/**
+ * CRUD NCD (claim) per line → sumber data Best Record.
+ */
 class BestRecordController extends Controller
 {
+    /**
+     * List NCD + search (tanggal / claim / action).
+     */
     public function index(Request $request){
-        
+
+        // 1. Query NCD line ini
         $q     = $request->input('search');
         $query = Ncd::where('line_id', session('selected_line_id'));
 
+        // 2. Filter search
         if ($q) {
 
             $query->where(function ($q2) use ($q) {
@@ -24,14 +32,18 @@ class BestRecordController extends Controller
             });
         }
 
+        // 3. Terbaru dulu, 10 per halaman
         $ncds = $query->orderBy('date', 'desc')->paginate(10);
 
         return view('best-records.index', compact('ncds'));
     }
 
+    /**
+     * Tambah NCD.
+     */
     public function store(Request $request):RedirectResponse{
-        
-		//validate form
+
+		// 1. Validasi
 		$request->validate([
 			'date'   => 'required|date',
 			'claim'  => 'required|string',
@@ -42,7 +54,7 @@ class BestRecordController extends Controller
             'action.required' => 'Action is required!',
         ]);
 
-		//create product
+		// 2. Simpan
 		Ncd::create([
 			'date'          => $request->input('date'),
 			'claim'         => $request->input('claim'),
@@ -50,13 +62,16 @@ class BestRecordController extends Controller
 			'line_id'       => session('selected_line_id'),
 		]);
 
-		//redirect to dashboard
+		// 3. Redirect
 		return redirect()->route('best-records.index')->with(['success' => 'Data Berhasil Disimpan!']);
 	}
 
+    /**
+     * Update NCD.
+     */
     public function update(Request $request, $id):RedirectResponse{
-        
-        //validate form
+
+        // 1. Validasi
         $request->validate([
             'date'   => 'required|date',
             'claim'  => 'required|string',
@@ -67,12 +82,16 @@ class BestRecordController extends Controller
             'action.required' => 'Action is required!',
         ]);
 
+        // 2. Simpan
         $ncd = Ncd::findOrFail($id);
         $ncd->update($request->all());
 
         return redirect()->route('best-records.index')->with(['success' => 'Data Berhasil Diperbarui!']);
     }
 
+    /**
+     * Hapus NCD.
+     */
     public function destroy($id):RedirectResponse{
 
         $ncd = Ncd::findOrFail($id);

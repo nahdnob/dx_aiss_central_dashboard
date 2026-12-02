@@ -7,20 +7,25 @@ use Illuminate\Validation\Rule;
 use App\Models\Pattern;
 use App\Models\Sensor;
 
+/**
+ * Setting pattern (mode) cycle time per line + mapping sensor (pattern_sensor: pos, cycle).
+ */
 class PatternController extends Controller
 {
     /**
-     * Display a listing of the resource.
+     * List pattern line terpilih + search.
      */
     public function index()
     {
+        // 1. Pattern + sensor, sensor line ini
         $patterns = Pattern::where('line_id', session('selected_line_id'))
             ->when(request('search'), fn ($q, $search) => $q->where('name', 'like', "%{$search}%"))
             ->with('sensors:id,name')
             ->orderBy('name')
             ->get();
         $sensors  = Sensor::where('line_id', session('selected_line_id'))->get();
- 
+
+        // 2. Render view
         return view('cycletimes.setting.index', [
             'patterns' => $patterns,
             'sensors'  => $sensors
@@ -28,10 +33,11 @@ class PatternController extends Controller
     } 
 
     /**
-     * Handle the upload of the sensor mapping image.
+     * Upload gambar sensor map → public/img/sensor-mapping.png (overwrite).
      */
     public function uploadMap(Request $request)
     {
+        // 1. Validasi (gambar, maks 5MB)
         $request->validate([
             'map_image' => 'required|image|mimes:jpeg,png,jpg,webp|max:5120',
         ], [
@@ -41,9 +47,10 @@ class PatternController extends Controller
             'map_image.max'      => 'Ukuran gambar maksimal 5MB.',
         ]);
 
+        // 2. Simpan file
         if ($request->hasFile('map_image')) {
-            
-            $file            = $request->file('map_image');
+
+            $file           = $request->file('map_image');
             $destinationPath = public_path('img');
             $fileName        = 'sensor-mapping.png';
             
@@ -55,21 +62,19 @@ class PatternController extends Controller
         return back()->withErrors(['map_image' => 'Terjadi kesalahan saat mengunggah gambar.']);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
+    /** Kosong, belum dipakai (form create ada di halaman index) */
     public function create()
     {
         //
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Tambah pattern + mapping sensor.
      */
     public function store(Request $request)
     {
         // dd($request);
-        // 1️⃣ Validasi data utama
+        // 1. Validasi (LCL < CT < UCL, except_time <= LCL)
         $request->validate([
             'name'       => ['required', 'regex:/^[a-zA-Z0-9\s\-]+$/', $this->uniqueNameRule()],
             'cycle_time' => 'required|numeric|min:0|max:3600',
@@ -104,8 +109,8 @@ class PatternController extends Controller
             'except_time.max'      => 'Except time maksimal 3600 detik.',
             'except_time.lte'      => 'Except time tidak boleh lebih besar dari durasi minimum.',
         ]);
-        
-        // 2️⃣ Simpan data pattern
+
+        // 2. Simpan pattern
         $pattern = Pattern::create([
             'name'       => $request->name,
             'cycle_time' => $request->cycle_time,
@@ -115,7 +120,7 @@ class PatternController extends Controller
             'line_id'    => session('selected_line_id'),
         ]);
 
-        // 3️⃣ Sinkronisasi pivot pattern_sensor dengan kolom tambahan 'pos'
+        // 3. Sync pivot pattern_sensor (hanya sensor yang diisi pos; cycle default 1)
         $sensorsInput = $request->input('sensors', []);
         $syncData = [];
         foreach ($sensorsInput as $sensorId => $sensorConfig) {
@@ -128,20 +133,18 @@ class PatternController extends Controller
         }
         $pattern->sensors()->sync($syncData);
 
-        // 5️⃣ Redirect sukses
+        // 4. Redirect
         return redirect()->route('cycletimes.setting.index')->with('success', 'Mode berhasil ditambahkan.');
     }
 
-    /**
-     * Display the specified resource.
-     */
+    /** Kosong, belum dipakai */
     public function show(string $id)
     {
         //
     }
 
     /**
-     * Show the form for editing the specified resource.
+     * Data pattern untuk modal edit (AJAX only, selain itu 404).
      */
     public function edit(string $id)
     {
@@ -149,7 +152,6 @@ class PatternController extends Controller
                           ->select('id', 'name', 'cycle_time', 'max_time', 'min_time', 'except_time')
                           ->findOrFail($id);
 
-        // Cek apakah request AJAX
         if (request()->ajax()) {
             return response()->json($pattern);
         }
@@ -158,14 +160,14 @@ class PatternController extends Controller
     }
 
     /**
-     * Update the specified resource in storage.
+     * Update pattern + mapping sensor.
      */
     public function update(Request $request, string $id)
     {
-        // 1️⃣ Ambil data pattern yang akan diupdate
+        // 1. Pattern
         $pattern = Pattern::findOrFail($id);
 
-        // 2️⃣ Validasi input
+        // 2. Validasi (nama unik per line, kecuali dirinya)
         $request->validate([
             'name'       => ['required', 'regex:/^[a-zA-Z0-9\s\-]+$/', $this->uniqueNameRule($pattern->line_id)->ignore($pattern->id)],
             'cycle_time' => 'required|numeric|min:0|max:3600',
@@ -201,7 +203,7 @@ class PatternController extends Controller
             'except_time.lte'      => 'Except time tidak boleh lebih besar dari durasi minimum.',
         ]);
 
-        // 3️⃣ Update data utama pattern
+        // 3. Update pattern
         $pattern->update([
             'name'       => $request->name,
             'cycle_time' => $request->cycle_time,
@@ -210,7 +212,7 @@ class PatternController extends Controller
             'except_time' => $request->except_time,
         ]);
 
-        // 4️⃣ Sinkronisasi pivot pattern_sensor dengan kolom tambahan 'pos'
+        // 4. Sync pivot pattern_sensor (hanya sensor yang diisi pos; cycle default 1)
         $sensorsInput = $request->input('sensors', []);
         $syncData = [];
         foreach ($sensorsInput as $sensorId => $sensorConfig) {
@@ -223,30 +225,30 @@ class PatternController extends Controller
         }
         $pattern->sensors()->sync($syncData);
 
-        // 6️⃣ Redirect sukses
+        // 5. Redirect
         return redirect()->route('cycletimes.setting.index')->with('success', 'Mode berhasil diperbarui.');
     }
 
     /**
-     * Remove the specified resource from storage.
+     * Hapus pattern.
      */
     public function destroy(string $id)
     {
-        // 1. Cari pattern berdasarkan ID
+        // 1. Pattern
         $pattern = Pattern::findOrFail($id);
 
-        // 2. Hapus relasi di tabel pivot (pattern_sensor)
+        // 2. Hapus pivot pattern_sensor
         $pattern->sensors()->detach();
 
-        // 3. Hapus pattern utama
+        // 3. Hapus pattern
         $pattern->delete();
 
-        // 4. Redirect ke halaman index dengan pesan sukses
+        // 4. Redirect
         return redirect()->route('cycletimes.setting.index')->with('success', 'Pattern berhasil dihapus.');
     }
 
     /**
-     * Nama pattern unik per line (line lain boleh memakai nama yang sama).
+     * Rule nama unik per line (line lain boleh pakai nama sama).
      */
     private function uniqueNameRule(?int $lineId = null)
     {

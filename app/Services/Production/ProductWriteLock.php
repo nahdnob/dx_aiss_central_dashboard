@@ -6,20 +6,20 @@ use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Satu kunci bersama untuk semua proses yang MENULIS ke product_ins
- * (sync product-in, sync product-out / FIFO, penutupan WIP), agar tidak pernah
- * berjalan bersamaan dan saling deadlock. Request web hanya membaca.
+ * Shared lock untuk semua proses yang WRITE ke product_ins
+ * (sync in, sync out / FIFO, close WIP) agar tidak jalan bersamaan → cegah deadlock.
+ * Request web hanya read.
  */
 class ProductWriteLock
 {
     private const KEY = 'product-ins-write';
 
-    /** Lama maksimal kunci dipegang (detik); dilepas otomatis bila proses mati. */
+    /** TTL lock (detik), auto-release jika proses mati */
     private const TTL = 600;
 
     /**
-     * Jalankan $callback sambil memegang kunci. Menunggu maks $waitSeconds;
-     * bila kunci masih dipakai proses lain, return null (dilewati, dicoba lagi di jadwal berikutnya).
+     * Jalankan $callback dengan lock. Tunggu maks $waitSeconds;
+     * masih dipakai → return null (skip, dicoba di jadwal berikutnya).
      */
     public function run(callable $callback, int $waitSeconds = 50): mixed
     {

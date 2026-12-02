@@ -7,7 +7,6 @@ use App\Models\Pattern;
 use App\Models\SensorHistory;
 use App\Models\SensorSummary;
 use App\Models\Sensor;
-use App\Models\Shift;
 
 use App\Services\CycleTime\CycleTimeQueryService;
 use App\Services\CycleTime\RealtimeService;
@@ -16,102 +15,183 @@ use App\Services\CycleTime\SummaryService;
 use App\Services\CycleTime\ExportService;
 use App\Services\CycleTime\AnalysisService;
 
+/**
+ * Cycle Time Monitoring.
+ *  - LIVE     : pattern aktif, shift terakhir
+ *  - ANALYSIS : sesuai filter (tanggal / shift / pattern)
+ *  - EXPORT   : CSV & PDF
+ */
 class CycleTimeController extends Controller
 {
     public function __construct(
-        private CycleTimeQueryService $queryService,
-        private RealtimeService $realtimeService,
-        private FilterService $filterService,
-        private SummaryService $summaryService,
-        private ExportService $exportService,
-        private AnalysisService $analysisService,
+        private CycleTimeQueryService $queryService,    // pattern
+        private RealtimeService $realtimeService,       // live
+        private FilterService $filterService,           // tanggal, shift, time window
+        private SummaryService $summaryService,         // scatter, summary per jam
+        private ExportService $exportService,           // CSV / PDF
+        private AnalysisService $analysisService,       // qty vs CT
     ) {}
+
+    /* =====================================================================
+     |  MONITORING
+     * ===================================================================== */
 
     public function index()
     {
-        $active          = $this->queryService->getActivePattern();
-        $activePatternId = $active['id'];
-        $activePattern   = $active['data'];
-
         $lineId = session('selected_line_id');
 
-        $patterns = $this->queryService->getAllPatterns();
-        $sensors  = Sensor::where('line_id', $lineId)->orderBy('id', 'asc')->get();
+        // 1. Pattern aktif
+        $active        = $this->queryService->getActivePattern();
+        $activePattern = $active['data'];
 
-        $historyQuery = fn ($patternId) => SensorHistory::with('sensor:id,name')
-            ->where('line_id', $lineId)
-            ->when($patternId, fn ($q) => $q->where('pattern_id', $patternId));
+        // 2. Data live
+        $live = $this->liveData($lineId, $active['id'], $activePattern);
 
-        // ===== LIVE DATA: pattern aktif, shift terakhir yang punya data =====
-        $realtimeSummary = $this->realtimeService->getTodaySummary($activePatternId, $lineId);
-        $realtimeData    = $this->realtimeService->calculateRealtime($activePattern, $realtimeSummary);
-        $recentActivity  = $this->realtimeService->getRecentActivity($activePattern, $lineId, 6);
+        // 3. Data analysis
+        $analysis = $this->analysisData($lineId, $active['id']);
 
+        // 4. Render view
+        return view('cycletimes.monitoring.index', [
+            'activePattern' => $activePattern,
+            'patterns'      => $this->queryService->getAllPatterns(),
+            'sensors'       => $analysis['sensors'],
+            ...$live,
+            ...$analysis['view'],
+        ]);
+    }
+
+    /**
+     * 2. Live: pattern aktif, shift terakhir yang ada data.
+     */
+    private function liveData($lineId, $activePatternId, ?Pattern $activePattern): array
+    {
+        // 2.1 Avg CT per POS hari ini
+        $todaySummary = $this->realtimeService->getTodaySummary($activePatternId, $lineId);
+        $realtimeData = $this->realtimeService->calculateRealtime($activePattern, $todaySummary);
+
+        // 2.2 6 log sensor terbaru
+        $recentActivity = $this->realtimeService->getRecentActivity($activePattern, $lineId, 6);
+
+        // 2.3 Tanggal & shift dari data terakhir
         [$liveDate, $liveShiftId] = $this->filterService->resolve($activePatternId, null, null);
+
+        // 2.4 Scatter
         $liveScatterData = $this->summaryService->getScatterData(
-            $this->filterService->apply($historyQuery($activePatternId), $liveDate, $liveShiftId),
+            $this->filterService->apply(
+                $this->sensorHistoryQuery($lineId, $activePatternId),
+                $liveDate,
+                $liveShiftId
+            ),
             $activePattern
         );
 
-        // ===== DATA ANALYSIS: mengikuti filter tanggal / shift / pattern =====
-        $filterPatternId = request('pattern_id') ?: $activePatternId;
-        $filterPattern   = $filterPatternId ? Pattern::where('line_id', $lineId)->find($filterPatternId) : null;
+        return compact('realtimeData', 'recentActivity', 'liveScatterData', 'liveDate', 'liveShiftId');
+    }
 
+    /**
+     * 3. Analysis: sesuai filter request.
+     */
+    private function analysisData($lineId, $activePatternId): array
+    {
+        // 3.1 Pattern (default: aktif)
+        $filterPatternId = request('pattern_id') ?: $activePatternId;
+        $filterPattern   = $filterPatternId
+            ? Pattern::query()->where('line_id', $lineId)->find($filterPatternId)
+            : null;
+
+        // 3.2 Tanggal & shift (default: data terakhir)
         [$filterDate, $filterShiftId, $shifts] = $this->filterService->resolve(
             $filterPatternId,
             request('date'),
             request('shift_id')
         );
 
-        $hourlySummaryQuery = SensorSummary::with('sensor:id,name', 'workHour:id,hour_number,time_start,time_end')
+        // 3.3 Summary per POS per jam (max / avg / min)
+        $sensors     = Sensor::query()->where('line_id', $lineId)->orderBy('id')->get();
+        $summaryData = $this->summaryService->getSummaryData(
+            $this->hourlySummaryQuery($lineId, $filterPatternId, $filterDate, $filterShiftId),
+            $sensors,
+            $filterPattern
+        );
+
+        // 3.4 Qty vs CT, normal / abnormal
+        $analysis = $this->analysisService->get($lineId, $filterPattern, $filterDate, $filterShiftId);
+
+        return [
+            'sensors' => $sensors,
+            'view'    => compact(
+                'summaryData',
+                'analysis',
+                'shifts',
+                'filterDate',
+                'filterShiftId',
+                'filterPatternId',
+                'filterPattern',
+            ),
+        ];
+    }
+
+    /* =====================================================================
+     |  QUERY
+     * ===================================================================== */
+
+    /**
+     * sensor_histories per line & pattern.
+     */
+    private function sensorHistoryQuery($lineId, $patternId)
+    {
+        return SensorHistory::with('sensor:id,name')
             ->where('line_id', $lineId)
-            ->when($filterPatternId, fn ($q) => $q->where('pattern_id', $filterPatternId))
+            ->when($patternId, fn ($q) => $q->where('pattern_id', $patternId));
+    }
+
+    /**
+     * sensor_summaries per jam kerja dalam 1 shift, order by jam lalu sensor.
+     */
+    private function hourlySummaryQuery($lineId, $patternId, $date, $shiftId)
+    {
+        $query = SensorSummary::with('sensor:id,name', 'workHour:id,hour_number,time_start,time_end')
+            ->where('line_id', $lineId)
+            ->when($patternId, fn ($q) => $q->where('pattern_id', $patternId))
             ->orderBy('work_hour_id')
             ->orderBy('sensor_id');
 
-        $hourlySummaryQuery = $this->filterService->apply(
-            $hourlySummaryQuery,
-            $filterDate,
-            $filterShiftId,
-            'created_at'
-        )->whereHas('workHour', fn ($q) => $q->where('shift_id', $filterShiftId));
-
-        $summaryData = $this->summaryService->getSummaryData($hourlySummaryQuery, $sensors, $filterPattern);
-        $analysis    = $this->analysisService->get($lineId, $filterPattern, $filterDate, $filterShiftId);
-
-        return view('cycletimes.monitoring.index', compact(
-            'activePattern',
-            'patterns',
-            'sensors',
-            'realtimeData',
-            'recentActivity',
-            'liveScatterData',
-            'liveDate',
-            'liveShiftId',
-            'summaryData',
-            'analysis',
-            'shifts',
-            'filterDate',
-            'filterShiftId',
-            'filterPatternId',
-            'filterPattern',
-        ));
+        // Filter time window shift + work_hours milik shift tsb
+        return $this->filterService
+            ->apply($query, $date, $shiftId, 'created_at')
+            ->whereHas('workHour', fn ($q) => $q->where('shift_id', $shiftId));
     }
 
+    /* =====================================================================
+     |  EXPORT
+     * ===================================================================== */
+
+    /**
+     * Download CSV.
+     */
     public function exportCsv(Request $request)
     {
-        $patternId = $request->pattern_id;
-        $date      = $request->date;
-        $shiftId   = $request->shift_id;
+        // 1. Log sesuai filter
+        $logs = $this->exportService->getFilteredLogs(
+            $request->pattern_id,
+            $request->date,
+            $request->shift_id,
+            session('selected_line_id')
+        );
 
-        $logs = $this->exportService->getFilteredLogs($patternId, $date, $shiftId, session('selected_line_id'));
-        $pos  = $this->exportService->getPosMapping();
+        // 2. Mapping POS: [pattern_id][sensor_id] => pos
+        $posMapping = $this->exportService->getPosMapping();
 
-        return $this->exportService->streamCsv($logs, $pos, $date);
+        // 3. Stream CSV
+        return $this->exportService->streamCsv($logs, $posMapping, $request->date);
     }
 
+    /**
+     * Laporan PDF (print view).
+     */
     public function exportPdf(Request $request)
     {
+        // 1. Data laporan
         $data = $this->exportService->getPdfData(
             $request->pattern_id,
             $request->date,
@@ -119,12 +199,13 @@ class CycleTimeController extends Controller
             session('selected_line_id')
         );
 
+        // 2. Render view
         return view('cycletimes.monitoring.pdf', [
-            'logs'        => $data['logs'],
-            'filterDate'  => $data['date'],
-            'shift'       => $data['shift'],
-            'pattern'     => $data['pattern'],
-            'posMapping'  => $data['posMapping'],
+            'logs'       => $data['logs'],
+            'filterDate' => $data['date'],
+            'shift'      => $data['shift'],
+            'pattern'    => $data['pattern'],
+            'posMapping' => $data['posMapping'],
         ]);
     }
 }

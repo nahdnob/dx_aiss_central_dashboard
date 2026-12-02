@@ -15,32 +15,35 @@ use App\Services\Dashboard\ProductService;
 use App\Services\Production\ProductStatsService;
 use Illuminate\View\View;
 
+/**
+ * Home dashboard (publik). Data per line hanya dimuat jika line sudah dipilih.
+ */
 class DashboardController extends Controller
 {
     public function __construct(
-        private BestRecordService $bestRecordService,
-        private LinePerformanceService $linePerformanceService,
-        private MarqueeTextService $marqueeTextService,
-        private CycleTimeQueryService $cycleTimeQueryService,
-        private RealtimeService $realtimeService,
-        private FilterService $filterService,
-        private SummaryService $summaryService,
-        private ProductStatsService $productStatsService,
-        private ProductService $productService,
+        private BestRecordService $bestRecordService,           // best record NCD
+        private LinePerformanceService $linePerformanceService, // OEE
+        private MarqueeTextService $marqueeTextService,         // teks berjalan
+        private CycleTimeQueryService $cycleTimeQueryService,   // pattern
+        private RealtimeService $realtimeService,               // CT live
+        private FilterService $filterService,                   // tanggal & shift
+        private SummaryService $summaryService,                 // scatter
+        private ProductStatsService $productStatsService,       // kartu produksi
+        private ProductService $productService,                 // tabel WIP
     ) {}
 
     /**
-     * Halaman utama (Home) setelah login untuk semua role.
+     * Halaman Home.
      */
     public function index(): View
     {
         $lineId = session('selected_line_id');
 
-        // 1. Best Record & 3. Line Performance (berlaku untuk semua line)
+        // 1. Best Record & 3. Line Performance (semua line)
         $bestRecord       = $this->bestRecordService->get();
         $linePerformances = $this->linePerformanceService->get()['linePerformances'];
 
-        // Data di bawah ini spesifik per line → hanya dimuat jika line sudah dipilih
+        // Data per line (kosong jika belum pilih line)
         $lineData = $lineId ? [
             // 2. Degree of Security Rank
             'matrix'        => $this->securityMatrix($lineId),
@@ -48,11 +51,12 @@ class DashboardController extends Controller
             // 4. Real-time Performance Chart + Mode
             ...$this->cycleTimeData($lineId),
 
-            // 5. Production cards + Work in Progress
+            // 5. Kartu produksi + WIP
             ...$this->productStatsService->get($lineId),
             'products'      => $this->productService->get(),
         ] : [];
 
+        // 6. Render view
         return view('dashboards.index', [
             'selectedLineId'   => $lineId,
             'best_record'      => $bestRecord,
@@ -62,6 +66,9 @@ class DashboardController extends Controller
         ]);
     }
 
+    /**
+     * Partial tabel WIP (auto-refresh AJAX).
+     */
     public function fetchProductsTable()
     {
         $products = $this->productService->get();
@@ -69,18 +76,23 @@ class DashboardController extends Controller
         return view('dashboards.partials.product-table', compact('products'));
     }
 
+    /**
+     * Data CT: pattern aktif, avg CT per POS, aktivitas terbaru, trend scatter.
+     */
     private function cycleTimeData(int $lineId): array
     {
+        // 1. Pattern aktif
         $active        = $this->cycleTimeQueryService->getActivePattern();
         $activePattern = $active['data'];
 
+        // 2. Avg CT per POS hari ini
         $summary      = $this->realtimeService->getTodaySummary($active['id'], $lineId);
         $realtimeData = $this->realtimeService->calculateRealtime($activePattern, $summary);
 
         $historyQuery = fn () => SensorHistory::where('line_id', $lineId)
             ->when($active['id'], fn ($q) => $q->where('pattern_id', $active['id']));
 
-        // Trend: shift terakhir yang punya data untuk mode aktif (sama seperti default Cycle Time Monitoring)
+        // 3. Trend scatter: shift terakhir yang ada data (sama dengan default CT Monitoring)
         [$date, $shiftId] = $this->filterService->resolve($active['id'], null, null);
         $trendData = $this->summaryService->getScatterData(
             $this->filterService->apply($historyQuery()->with('sensor:id,name'), $date, $shiftId),
@@ -96,6 +108,9 @@ class DashboardController extends Controller
         ];
     }
 
+    /**
+     * Matrix jumlah SOP per security rank (A, C) & level (1–4); E = SOP tanpa RA.
+     */
     private function securityMatrix(int $lineId): array
     {
         $countSops = fn (string $rank, int $level) => Sop::where('line_id', $lineId)

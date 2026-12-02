@@ -6,13 +6,19 @@ use App\Models\SensorSummary;
 use App\Models\SensorHistory;
 use Carbon\Carbon;
 
+/**
+ * Data scatter chart & tabel summary per jam.
+ */
 class SummaryService
 {
+    /**
+     * Titik scatter dari query sensor_histories: x = jam, y = durasi.
+     */
     public function getScatterData($query, $pattern = null)
     {
         $posLabels = $pattern?->posLabels() ?? [];
 
-        // Semua pembacaan ditampilkan (termasuk di bawah except_time) agar titik < LCL terlihat di scatter
+        // Semua pembacaan ikut (termasuk < except_time) agar titik < LCL terlihat
         return $query->whereNotNull('duration')
             ->orderBy('time')
             ->get()
@@ -25,14 +31,18 @@ class SummaryService
             ]);
     }
 
+    /**
+     * Summary per POS per jam (max / avg / min) dari query sensor_summaries.
+     */
     public function getSummaryData($query, $sensors, $pattern = null)
     {
         $sensorNames = $sensors->pluck('name', 'id');
         $posLabels   = $pattern?->posLabels() ?? [];
 
         return $query->get()
-            // Hanya sensor yang terdaftar di pattern (abaikan baris summary sensor lain)
+            // 1. Hanya sensor yang terdaftar di pattern
             ->when($posLabels, fn ($rows) => $rows->filter(fn ($row) => isset($posLabels[$row->sensor_id])))
+            // 2. Group per sensor
             ->groupBy('sensor_id')
             ->map(function ($rows) use ($sensorNames, $posLabels) {
 
@@ -41,8 +51,9 @@ class SummaryService
 
                 $jamData = [];
 
+                // 3. Susun data per jam kerja (hour_number)
                 foreach ($rows as $row) {
-                    // Jam tanpa data (belum ada pembacaan normal) tidak ditampilkan
+                    // Skip jam tanpa pembacaan normal
                     if ($row->average === null) continue;
 
                     $jamIndex = $row->workHour
@@ -64,7 +75,7 @@ class SummaryService
                     'jam'         => $jamData,
                 ];
             })
-            // POS tanpa data sama sekali tidak ditampilkan
+            // 4. Buang POS tanpa data, urut berdasarkan label POS
             ->filter(fn ($summary) => !empty($summary['jam']))
             ->sortBy('label', SORT_NATURAL)
             ->values();

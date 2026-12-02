@@ -6,13 +6,17 @@ use App\Models\Dasg;
 use App\Models\Line;
 use Illuminate\Http\Request;
 
+/**
+ * Dokumen DASG per line.
+ */
 class DasgController extends Controller
 {
     /**
-     * Show DASg document page
+     * List DASG + search (nama / detail standard).
      */
     public function index(Request $request)
     {
+        // 1. Query DASG line ini
         $search = $request->input('search');
         $query  = Dasg::select('id', 'name', 'detail_standard', 'revision', 'link', 'line_id')
                       ->where('line_id', session('selected_line_id'))
@@ -20,6 +24,7 @@ class DasgController extends Controller
                           $q->select('id', 'name');
                       }]);
 
+        // 2. Filter search
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->where('name', 'like', "%$search%")
@@ -27,6 +32,7 @@ class DasgController extends Controller
             });
         }
 
+        // 3. Terbaru dulu, 15 per halaman
         $dasgs = $query->orderBy('created_at', 'desc')->paginate(15);
         $lines = Line::orderBy('name')->get();
 
@@ -34,10 +40,11 @@ class DasgController extends Controller
     }
 
     /**
-     * Store new DASg document
+     * Tambah DASG (file wajib).
      */
     public function store(Request $request)
     {
+        // 1. Validasi (sop_no / ra_no dilarang dikirim, file maks 10MB)
         $validated = $request->validate([
             'name'            => 'required|string|max:255',
             'detail_standard' => 'nullable|string',
@@ -46,19 +53,22 @@ class DasgController extends Controller
             'dasg_file'       => 'required|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx|max:10240',
         ]);
 
+        // 2. Set line & upload file
         $validated['line_id'] = session('selected_line_id');
         $validated['link'] = $request->file('dasg_file')->store('dasgs', 'public');
 
+        // 3. Simpan
         Dasg::create($validated);
 
         return redirect()->route('dasgs.index')->with('success', 'DASg document created successfully.');
     }
 
     /**
-     * Update DASg document
+     * Update DASG (file opsional).
      */
     public function update(Request $request, Dasg $dasg)
     {
+        // 1. Validasi
         $validated = $request->validate([
             'name'            => 'required|string|max:255',
             'detail_standard' => 'nullable|string',
@@ -67,17 +77,19 @@ class DasgController extends Controller
             'dasg_file'       => 'nullable|file|mimes:pdf,doc,docx,xls,xlsx,ppt,pptx|max:10240',
         ]);
 
+        // 2. Upload file baru (file lama tidak dihapus)
         if ($request->hasFile('dasg_file')) {
             $validated['link'] = $request->file('dasg_file')->store('dasgs', 'public');
         }
 
+        // 3. Simpan
         $dasg->update($validated);
 
         return redirect()->route('dasgs.index')->with('success', 'DASg document updated successfully.');
     }
 
     /**
-     * Delete DASg document
+     * Hapus DASG.
      */
     public function destroy(Dasg $dasg)
     {
