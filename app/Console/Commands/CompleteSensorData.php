@@ -7,16 +7,13 @@ use Illuminate\Support\Facades\Log;
 
 use App\Services\Sensor\CompletingDataService;
 
+/**
+ * Hitung duration & status sensor_histories yang belum lengkap. Jadwal: tiap menit.
+ */
 class CompleteSensorData extends Command
 {
-    /**
-     * Nama command
-     */
     protected $signature = 'sensor:complete-data';
 
-    /**
-     * Deskripsi
-     */
     protected $description = 'Complete sensor history data automatically';
 
     public function __construct(
@@ -31,6 +28,7 @@ class CompleteSensorData extends Command
 
         try {
 
+            // 1. Jalankan completing data
             $this->service->run();
 
             $this->info('Sensor data completed successfully.');
@@ -40,6 +38,7 @@ class CompleteSensorData extends Command
 
         } catch (\Throwable $e) {
 
+            // 2. Error → log + trace
             Log::error('[COMMAND][SENSOR][FAILED]', [
                 'message' => $e->getMessage(),
                 'file'    => $e->getFile(),

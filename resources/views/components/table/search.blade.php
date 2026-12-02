@@ -15,10 +15,10 @@
                name="{{ $name }}"
                value="{{ request($name) }}"
                placeholder="{{ $placeholder }}"
-               class="placeholder:text-gray-400 block w-full pl-9 pr-4 py-2.5 text-sm text-gray-700 bg-gray-50 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition">
+               class="placeholder:text-gray-400 block w-full pl-9 pr-4 py-2.5 text-sm text-gray-700 bg-white border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-sky-400 focus:border-transparent transition shadow-sm hover:border-gray-400 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed">
     </div>
-    <x-ui.button type="submit" class="shrink-0">Search</x-ui.button>
+    <x-button type="submit" class="shrink-0">Search</x-button>
     @if (request($name))
-        <x-ui.button variant="secondary" :href="$action" class="shrink-0">Reset</x-ui.button>
+        <x-button variant="secondary" :href="$action" class="shrink-0">Reset</x-button>
     @endif
 </form>

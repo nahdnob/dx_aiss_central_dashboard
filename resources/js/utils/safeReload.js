@@ -18,6 +18,11 @@ export function initSafeReload(interval) {
     let retry = RETRY_MIN;
 
     const attempt = async () => {
+        // Jangan reload saat user sedang di modal (login / pilih line, dst.)
+        if (window.Modal?.activeModal) {
+            setTimeout(attempt, RETRY_MIN);
+            return;
+        }
         if (await serverHealthy()) {
             window.location.reload();
             return;

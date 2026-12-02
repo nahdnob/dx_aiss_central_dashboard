@@ -9,5 +9,5 @@
         Open File
     </a>
 @else
-    <span class="text-sm text-gray-400">No file</span>
+    <span class="text-sm text-gray-500">No file</span>
 @endif

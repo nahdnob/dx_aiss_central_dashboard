@@ -8,13 +8,13 @@
 @php($id = $attributes->get('id', $name))
 
 <div class="flex-1 min-w-0 w-full" data-file-input>
-    <label for="{{ $id }}" class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase mb-1">
+    <label for="{{ $id }}" class="block text-[11px] font-bold tracking-wider text-gray-500 uppercase mb-1">
         {{ $label }}
     </label>
 
-    <div class="flex items-center gap-3 border border-gray-200 rounded-lg px-1.5 py-1.5 bg-gray-50 hover:border-gray-300 transition">
+    <div class="flex items-center gap-3 border border-gray-300 rounded-lg px-1.5 py-1.5 bg-white shadow-sm hover:border-gray-400 transition">
         <button type="button" data-file-button
-            class="shrink-0 px-4 py-1.5 bg-white border border-gray-200 text-gray-700 font-semibold text-xs rounded-lg transition whitespace-nowrap shadow-sm">
+            class="shrink-0 px-4 py-1.5 bg-gray-100 hover:bg-gray-200 border border-gray-300 text-gray-700 font-semibold text-xs rounded-lg transition whitespace-nowrap shadow-sm">
             Browse File
         </button>
 

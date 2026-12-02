@@ -8,21 +8,30 @@ use App\Models\Shift;
 
 use Carbon\Carbon;
 
+/**
+ * Data export log cycle time (CSV & PDF).
+ */
 class ExportService
 {
     public function __construct(
-        protected FilterService $filterService
+        protected FilterService $filterService      // time window shift
     ) {}
 
+    /**
+     * Log sensor_histories sesuai filter line / pattern / tanggal + shift.
+     */
     public function getFilteredLogs($patternId, $date, $shiftId, $lineId = null)
     {
+        // 1. Filter line
         $query = SensorHistory::with(['sensor:id,name', 'pattern:id,name'])
             ->when($lineId, fn($q) => $q->where('line_id', $lineId));
 
+        // 2. Filter pattern
         if ($patternId) {
             $query->where('pattern_id', $patternId);
         }
 
+        // 3. Filter time window shift (jika tanggal & shift diisi)
         if ($date && $shiftId) {
             $query = $this->filterService->apply($query, $date, $shiftId);
         }
@@ -30,6 +39,9 @@ class ExportService
         return $query->orderBy('time')->get();
     }
 
+    /**
+     * Mapping nomor POS: [pattern_id][sensor_id] => pos
+     */
     public function getPosMapping()
     {
         $patterns = Pattern::with('sensors')->get();
@@ -45,8 +57,12 @@ class ExportService
         return $map;
     }
 
+    /**
+     * Stream file CSV ke browser.
+     */
     public function streamCsv($logs, $posMapping, $date)
     {
+        // 1. Nama file & header HTTP
         $filename = "CycleTime_Log_" . ($date ?? date('Y-m-d')) . ".csv";
 
         $headers = [
@@ -54,8 +70,9 @@ class ExportService
             "Content-Disposition" => "attachment; filename=$filename",
         ];
 
-        $columns = ['Waktu', 'Pattern', 'POS', 'Durasi(s)', 'Status'];
+        $columns = ['Time', 'Pattern', 'POS', 'Duration (s)', 'Status'];
 
+        // 2. Tulis baris CSV langsung ke output
         $callback = function () use ($logs, $columns, $posMapping) {
             $file = fopen('php://output', 'w');
             fputcsv($file, $columns);
@@ -65,7 +82,7 @@ class ExportService
                 $time   = $log->time ? Carbon::parse($log->time)->format('H:i:s') : '-';
 
                 $pos = $posMapping[$log->pattern_id][$log->sensor_id] ?? '-';
-                $sensorName = $pos !== '-' ? $pos : '-';
+                $sensorName = $pos !== '-' ? 'POS ' . $pos : '-';
 
                 fputcsv($file, [
                     $time,
@@ -82,6 +99,9 @@ class ExportService
         return response()->stream($callback, 200, $headers);
     }
 
+    /**
+     * Data laporan PDF: log, pattern, shift, tanggal, mapping POS.
+     */
     public function getPdfData($patternId, $date, $shiftId, $lineId = null)
     {
         $logs = $this->getFilteredLogs($patternId, $date, $shiftId, $lineId);

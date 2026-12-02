@@ -17,6 +17,7 @@ class Modal {
         requestAnimationFrame(() => {
             modal.classList.remove("opacity-0", "scale-95");
             modal.classList.add("opacity-100", "scale-100");
+            modal.querySelector("[data-modal-focus]")?.focus();
         });
     }
 

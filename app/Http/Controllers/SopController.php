@@ -6,19 +6,27 @@ use App\Models\Dasg;
 use App\Models\Line;
 use App\Models\RiskAssessment;
 use App\Models\Sop;
+use App\Services\Activity\ActivityLogger;
 
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
 
+/**
+ * Dokumen SOP per line + relasi Risk Assessment (1 RA → 1 SOP) & DASG (many-to-many).
+ */
 class SopController extends Controller
 {
+    /**
+     * List SOP + search, data dropdown RA / DASG / line.
+     */
     public function index(Request $request)
     {
-        // INPUT
+        // 1. Query SOP line ini
         $search = $request->input('search');
         $lineId = session('selected_line_id');
-        $query  = Sop::where('line_id', $lineId)->with(['riskAssessment', 'dasgs', 'line']);
+        $query  = Sop::query()->where('line_id', $lineId)->with(['riskAssessment', 'dasgs', 'line']);
 
+        // 2. Filter search (nama / sop_no)
         if ($search) {
             $query->where(function ($q2) use ($search) {
                 $q2->where('name', 'like', "%$search%")
@@ -26,18 +34,22 @@ class SopController extends Controller
             });
         }
 
-        // PROCESS
+        // 3. SOP (6 per halaman) + data dropdown
         $sops            = $query->orderBy('created_at', 'desc')->paginate(6);
-        $riskAssessments = RiskAssessment::where('line_id', $lineId)->orderBy('created_at', 'desc')->get();
-        $dasgs           = Dasg::where('line_id', $lineId)->orderBy('created_at', 'desc')->get();
-        $lines           = Line::orderBy('name')->get();
+        $riskAssessments = RiskAssessment::query()->where('line_id', $lineId)->orderBy('created_at', 'desc')->get();
+        $dasgs           = Dasg::query()->where('line_id', $lineId)->orderBy('created_at', 'desc')->get();
+        $lines           = Line::query()->orderBy('name')->get();
 
-        // OUTPUT
+        // 4. Render view
         return view('documents.sop.index', compact('sops', 'riskAssessments', 'dasgs', 'lines'));
     }
 
+    /**
+     * Tambah SOP.
+     */
     public function store(Request $request)
     {
+        // 1. Validasi (file maks 10MB)
         $validated = $request->validate([
             'name'     => 'required|string|max:255',
             'sop_no'   => 'nullable|string|unique:sops,sop_no',
@@ -48,22 +60,28 @@ class SopController extends Controller
 
         $validated['line_id'] = session('selected_line_id');
 
+        // 2. Upload file → link = path file
         if ($request->hasFile('sop_file')) {
             $validated['link'] = $request->file('sop_file')->store('sops', 'public');
         }
 
-        $sop = Sop::create(collect($validated)->except('ra_id')->toArray());
+        // 3. Simpan SOP
+        $sop = Sop::query()->create(collect($validated)->except('ra_id')->toArray());
 
-        // update RA yang dipilih supaya nunjuk ke SOP ini
+        // 4. Hubungkan RA terpilih ke SOP ini
         if ($request->filled('ra_id')) {
-            RiskAssessment::where('id', $request->ra_id)->update(['sop_id' => $sop->id]);
+            RiskAssessment::query()->where('id', $request->ra_id)->update(['sop_id' => $sop->id]);
         }
 
         return redirect()->route('sops.index')->with('success', 'SOP document created successfully.');
     }
 
+    /**
+     * Update SOP + relasi RA & DASG.
+     */
     public function update(Request $request, Sop $sop){
 
+        // 1. Validasi
         $validated = $request->validate([
             'name'     => 'required|string|max:255',
             'sop_no'   => 'nullable|string|unique:sops,sop_no,' . $sop->id,
@@ -73,32 +91,43 @@ class SopController extends Controller
             'ra_id'    => 'nullable|integer|exists:risk_assessments,id',
         ]);
 
+        // 2. Ganti file: hapus file lama, upload baru
         if ($request->hasFile('sop_file')) {
-            // hapus file lama biar tidak numpuk sampah
             if ($sop->link) {
                 Storage::disk('public')->delete($sop->link);
             }
             $validated['link'] = $request->file('sop_file')->store('sops', 'public');
         }
 
+        // 3. Update SOP
         $sop->update(collect($validated)->except('ra_id')->toArray());
 
-        // Lepas RA lama yang sebelumnya nunjuk ke SOP ini (kalau ganti RA)
-        RiskAssessment::where('sop_id', $sop->id)
+        // 4. Lepas RA lama (jika ganti RA)
+        RiskAssessment::query()->where('sop_id', $sop->id)
             ->where('id', '!=', $request->ra_id)
             ->update(['sop_id' => null]);
 
-        // Pasang RA baru (kalau dipilih)
+        // 5. Pasang RA baru
         if ($request->filled('ra_id')) {
-            RiskAssessment::where('id', $request->ra_id)->update(['sop_id' => $sop->id]);
+            RiskAssessment::query()->where('id', $request->ra_id)->update(['sop_id' => $sop->id]);
         }
 
+        // 6. Sync DASG (+ activity log jika berubah)
         $dasgIds = $request->input('dasg_ids', []);
+        $before  = $sop->dasgs()->orderBy('name')->pluck('name')->implode(', ');
         $sop->dasgs()->sync($dasgIds);
+        $after   = $sop->dasgs()->orderBy('name')->pluck('name')->implode(', ');
+
+        if ($after !== $before) {
+            ActivityLogger::log('updated', $sop, ['dasgs' => [$before ?: null, $after ?: null]]);
+        }
 
         return redirect()->route('sops.index')->with('success', 'SOP document updated successfully.');
     }
 
+    /**
+     * Hapus SOP.
+     */
     public function destroy(Sop $sop)
     {
         $sop->delete();

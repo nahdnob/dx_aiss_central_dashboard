@@ -36,7 +36,7 @@
                     </svg>
                     <input type="search" id="line-search" placeholder="Search line..." autocomplete="off"
                         aria-label="Search production line"
-                        class="w-full rounded-full border border-gray-200 bg-gray-50 py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder-gray-400 focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-500/20">
+                        class="w-full rounded-full border border-gray-300 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder-gray-400 focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-500/20 shadow-sm hover:border-gray-400 disabled:bg-gray-100 disabled:text-gray-400 disabled:cursor-not-allowed">
                 </div>
             @endif
 
@@ -53,7 +53,7 @@
 
                             <input type="radio" name="line_id" id="line_{{ $line->id }}" value="{{ $line->id }}"
                                 class="h-4 w-4 shrink-0 cursor-pointer border-gray-300 text-red-600 focus:ring-red-500/30"
-                                @checked((string) old('line_id', $lines->count() === 1 ? $line->id : null) === (string) $line->id)
+                                @checked((string) old('line_id', session('selected_line_id') ?? ($lines->count() === 1 ? $line->id : null)) === (string) $line->id)
                                 required>
 
                             <span class="min-w-0 flex-1">

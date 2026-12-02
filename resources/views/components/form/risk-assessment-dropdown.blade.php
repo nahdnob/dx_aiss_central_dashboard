@@ -6,7 +6,7 @@
 ])
 
 <div {{ $attributes->merge(['class' => 'flex-1 min-w-0']) }}>
-    <label class="block text-[10px] font-bold tracking-widest text-gray-400 uppercase mb-1">{{ $label }}</label>
+    <label class="block text-[11px] font-bold tracking-wider text-gray-500 uppercase mb-1">{{ $label }}</label>
     <x-form.searchable-dropdown
         :id="$id"
         name="ra_id"
@@ -18,7 +18,7 @@
         <li>
             <a href="#" data-id="" data-value=""
                class="dropdown-option flex flex-col px-3 py-2 rounded-lg cursor-pointer hover:bg-gray-100 transition">
-                <span class="text-gray-400 italic text-sm">— No selection —</span>
+                <span class="text-gray-500 italic text-sm">— No selection —</span>
             </a>
         </li>
         {{-- Options --}}

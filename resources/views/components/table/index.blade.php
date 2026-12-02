@@ -11,9 +11,9 @@
     @endisset
 
     <div class="overflow-x-auto">
-        <table class="w-full text-sm text-left">
+        <table class="tabular-nums w-full text-sm text-left">
             <thead>
-                <tr class="bg-gray-50 border-b border-gray-150 text-center text-gray-500 font-bold text-[10px] tracking-widest uppercase">
+                <tr class="bg-gray-50 border-b border-gray-150 text-center text-gray-500 font-bold text-[11px] tracking-wider uppercase">
                     @foreach ($headers as $header)
                         <th @class(['py-3', 'px-2 whitespace-nowrap' => $dense, 'px-5' => !$dense])>{{ $header }}</th>
                     @endforeach

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Pattern extends Model
 {
+    use \App\Models\Concerns\LogsActivity;   // activity log create / update / delete
+
     protected $fillable = [
         'name',
         'cycle_time',

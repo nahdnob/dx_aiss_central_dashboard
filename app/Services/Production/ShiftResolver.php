@@ -5,14 +5,17 @@ namespace App\Services\Production;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 
+/**
+ * Shift aktif & folder file (DAY / NIGHT) berdasarkan jam kerja (work_hours).
+ */
 class ShiftResolver
 {
-    // id shift => nama folder di server pokayoke/kanban
+    // shift_id => nama folder di server pokayoke / kanban
     private const FOLDERS = [1 => 'DAY', 2 => 'NIGHT'];
 
-    private ?array $shifts = null;
+    private ?array $shifts = null;      // cache per instance
 
-    /** Daftar shift terurut berdasarkan jam mulai: [id, start] */
+    /** Daftar shift urut jam mulai: [id, start (jam ke-1)] */
     private function load(): array
     {
         if ($this->shifts !== null) {
@@ -33,6 +36,9 @@ class ShiftResolver
             ->all();
     }
 
+    /**
+     * Shift aktif saat $now. Return: [id, folder, folder_date] atau null.
+     */
     public function current(Carbon $now): ?array
     {
         $time   = $now->format('H:i:s');
@@ -40,12 +46,13 @@ class ShiftResolver
         $count  = count($shifts);
 
         foreach ($shifts as $i => $shift) {
+            // 1. Range shift: start s/d start shift berikutnya (wrap ke shift pertama)
             $from = $shift['start'];
-            // shift berlaku sampai shift berikutnya mulai (wrap ke shift pertama)
             $to   = $shifts[($i + 1) % $count]['start'];
 
             $overnight = $from > $to;
 
+            // 2. Cek jam masuk range (support lewat tengah malam)
             $inShift = $overnight
                 ? ($time >= $from || $time < $to)
                 : ($time >= $from && $time < $to);
@@ -54,6 +61,7 @@ class ShiftResolver
                 continue;
             }
 
+            // 3. Lewat tengah malam → folder_date = kemarin
             return [
                 'id'          => $shift['id'],
                 'folder'      => self::FOLDERS[$shift['id']] ?? null,
@@ -66,19 +74,16 @@ class ShiftResolver
         return null;
     }
 
-    /** Awal hari kerja (07:35), dipakai untuk menentukan +1 hari pada time_in / time_out */
+    /** Awal hari kerja (jam ke-1 shift pertama, mis. 07:35), batas +1 hari time_in / time_out */
     public function workdayStart(): string
     {
         return $this->load()[0]['start'];
     }
 
     /**
-     * Tentukan tanggal sebenarnya dari jam scan di sebuah file shift.
-     *
-     * - Folder DAY: semua scan ada di tanggal folder, termasuk scan yang
-     *   dilakukan sedikit sebelum jam kerja mulai (mis. 07:32 < 07:35).
-     * - Folder NIGHT: shift melewati tengah malam, jadi jam pagi (< 12:00)
-     *   adalah hari berikutnya; jam sore/malam tetap di tanggal folder.
+     * Tanggal asli dari jam scan di file shift.
+     *  - DAY   : selalu tanggal folder (termasuk scan sedikit sebelum jam kerja, mis. 07:32)
+     *  - NIGHT : jam < 12:00 → +1 hari; sore / malam → tanggal folder
      */
     public function resolveDate(Carbon $folderDate, string $folder, string $time): Carbon
     {

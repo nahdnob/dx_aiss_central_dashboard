@@ -6,7 +6,7 @@
         <div class="space-y-8">
             <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
                 <div class="px-6 py-4 border-b bg-gray-50">
-                    <h2 class="text-sm font-bold tracking-widest uppercase text-red-600">
+                    <h2 class="text-sm font-bold tracking-wider uppercase text-red-600">
                         Machine Information
                     </h2>
                 </div>
@@ -34,23 +34,23 @@
                             </p>
                             <div class="grid grid-cols-2 lg:grid-cols-3 gap-5 mt-8">
                                 <div>
-                                    <p class="text-xs text-gray-400 uppercase">Manufacturer</p>
+                                    <p class="text-xs text-gray-500 uppercase">Manufacturer</p>
                                     <p class="font-semibold">{{ $machine->manufacturer ?? '-' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs text-gray-400 uppercase">Model</p>
+                                    <p class="text-xs text-gray-500 uppercase">Model</p>
                                     <p class="font-semibold">{{ $machine->model ?? '-' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs text-gray-400 uppercase">Line</p>
+                                    <p class="text-xs text-gray-500 uppercase">Line</p>
                                     <p class="font-semibold">{{ $machine->line->name ?? '-' }}</p>
                                 </div>
                                 <div>
-                                    <p class="text-xs text-gray-400 uppercase">Acquisition</p>
+                                    <p class="text-xs text-gray-500 uppercase">Acquisition</p>
                                     <p class="font-semibold">{{ $machine->acquisition_date?->format('d-m-Y') ?? '-' }} </p>
                                 </div>
                                 <div>
-                                    <p class="text-xs text-gray-400 uppercase">Status</p>
+                                    <p class="text-xs text-gray-500 uppercase">Status</p>
                                     @if($machine['status']=='Running')
                                         <span class="inline-flex items-center gap-2 text-green-600 font-semibold">
                                             <span class="w-2 h-2 rounded-full bg-green-500"></span>
@@ -78,14 +78,14 @@
                 <div class="px-6 py-4 bg-gray-50 border-b border-gray-100 flex items-center justify-between shrink-0">
                     <div class="flex items-center gap-2">
                         <span class="w-2 h-2 rounded-full bg-red-600"></span>
-                        <h3 class="text-sm font-bold tracking-widest text-red-600 uppercase">Document Connections</h3>
+                        <h3 class="text-sm font-bold tracking-wider text-red-600 uppercase">Document Connections</h3>
                     </div>
                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-gray-100 text-gray-500">
                         {{ $sops->count() }} SOP
                     </span>
                 </div>
                 <div class="overflow-auto border border-gray-200 shadow-sm">
-                    <table class="w-full table-fixed border-collapse text-sm">
+                    <table class="tabular-nums w-full table-fixed border-collapse text-sm">
                         {{-- Tentukan lebar setiap kolom --}}
                         <colgroup>
                             <col class="w-60">
@@ -159,7 +159,7 @@
                                                 <span class="text-gray-700">{{ $sop->riskAssessment->name }}</span>
                                             @endif
                                         @else
-                                            <span class="text-gray-400">—</span>
+                                            <span class="text-gray-500">—</span>
                                         @endif
                                     </td>
                                     {{-- DASG --}}
@@ -178,12 +178,12 @@
                             @empty
                                 <tr>
                                     <td colspan="{{ max($allDasgs->count(), 1) + 2 }}" class="py-16">
-                                        <div class="flex flex-col items-center justify-center gap-3 text-gray-400">
+                                        <div class="flex flex-col items-center justify-center gap-3 text-gray-500">
                                             <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2m9 10V7" />
                                             </svg>
                                             <p class="text-sm font-medium text-gray-500">Belum ada koneksi dokumen</p>
-                                            <p class="text-xs text-gray-400">Data SOP, Risk Assessment, dan DASG akan tampil di sini setelah ditautkan.</p>
+                                            <p class="text-xs text-gray-500">Data SOP, Risk Assessment, dan DASG akan tampil di sini setelah ditautkan.</p>
                                         </div>
                                     </td>
                                 </tr>
@@ -196,7 +196,7 @@
     </div>
     <br>
     <div class="xl:px-32">
-        <x-layout.footer />
+        <x-footer />
     </div>
 </div>
 <script>

@@ -1,82 +1,132 @@
 <?php
 
 namespace App\Http\Controllers;
-use App\Models\Line;
-use App\Services\Dashboard\LinePerformanceService;
-use App\Services\Dashboard\BestRecordService;
-use App\Services\Dashboard\CycleTimeService;
-use App\Services\Dashboard\MarqueeTextService;
-use App\Services\Dashboard\PatternService;
-use App\Services\Dashboard\PatternHistoryService;
-use App\Services\Dashboard\ProductService;
 
+use App\Models\SensorHistory;
+use App\Models\Sop;
+use App\Services\CycleTime\CycleTimeQueryService;
+use App\Services\CycleTime\FilterService;
+use App\Services\CycleTime\RealtimeService;
+use App\Services\CycleTime\SummaryService;
+use App\Services\Dashboard\BestRecordService;
+use App\Services\Dashboard\LinePerformanceService;
+use App\Services\Dashboard\MarqueeTextService;
+use App\Services\Dashboard\ProductService;
+use App\Services\Production\ProductStatsService;
 use Illuminate\View\View;
 
+/**
+ * Home dashboard (publik). Data per line hanya dimuat jika line sudah dipilih.
+ */
 class DashboardController extends Controller
 {
     public function __construct(
-        private LinePerformanceService $linePerformanceService,
-        private BestRecordService $bestRecordService,
-        private CycleTimeService $cycleTimeService,
-        private MarqueeTextService $marqueeTextService,
-        private PatternService $patternService,
-        private PatternHistoryService $patternHistoryService,
-        private ProductService $productService,
+        private BestRecordService $bestRecordService,           // best record NCD
+        private LinePerformanceService $linePerformanceService, // OEE
+        private MarqueeTextService $marqueeTextService,         // teks berjalan
+        private CycleTimeQueryService $cycleTimeQueryService,   // pattern
+        private RealtimeService $realtimeService,               // CT live
+        private FilterService $filterService,                   // tanggal & shift
+        private SummaryService $summaryService,                 // scatter
+        private ProductStatsService $productStatsService,       // kartu produksi
+        private ProductService $productService,                 // tabel WIP
     ) {}
 
-    public function index(): View {
+    /**
+     * Halaman Home.
+     */
+    public function index(): View
+    {
+        $lineId = session('selected_line_id');
 
-        // This kiosk dashboard is hardcoded to Line 2 (see 'title' below) — not yet
-        // configurable per-kiosk. TODO: make this driven by route/env config once
-        // there's a real second kiosk to point at Line 1.
-        $dashboardLineId = 2;
+        // 1. Best Record & 3. Line Performance (semua line)
+        $bestRecord       = $this->bestRecordService->get();
+        $linePerformances = $this->linePerformanceService->get()['linePerformances'];
 
-        // 1. Best Record
-        $bestRecord = $this->bestRecordService->get();
+        // Data per line (kosong jika belum pilih line)
+        $lineData = $lineId ? [
+            // 2. Degree of Security Rank
+            'matrix'        => $this->securityMatrix($lineId),
 
-        // 2. Line Performance
-        $linePerformanceData = $this->linePerformanceService->get();
+            // 4. Real-time Performance Chart + Mode
+            ...$this->cycleTimeData($lineId),
 
-        // 3. Cycle Time
-        $cycleTimeData = $this->cycleTimeService->get($dashboardLineId);
+            // 5. Kartu produksi + WIP
+            ...$this->productStatsService->get($lineId),
+            'products'      => $this->productService->get(),
+        ] : [];
 
-        // 3. Products Table
-        $products = $this->productService->get();
-
-        // 4. Marquee Text
-        $marqueeText = $this->marqueeTextService->get();
-
-        // 5. Pattern
-        $patterns = $this->patternService->get($dashboardLineId);
-
-        $patternId = $this->patternHistoryService->get($dashboardLineId)?->pattern_id;
-        $selectedLineId = session('selected_line_id');
-
-        $lines = $selectedLineId ? collect() : Line::orderBy('name')->get();
-
+        // 6. Render view
         return view('dashboards.index', [
-            'title'            => 'LINE 2', // Sesuaikan judulnya
-            'dashboardLineId'  => $dashboardLineId,
-            'products'         => $products,
+            'selectedLineId'   => $lineId,
             'best_record'      => $bestRecord,
-            'cycleTimeData'    => $cycleTimeData,
-            'linePerformances' => $linePerformanceData['linePerformances'],
-            'labels'           => $linePerformanceData['labels'],
-            'actual'           => $linePerformanceData['actual'],
-            'minusOee'         => $linePerformanceData['minusOee'],
-            'allowedTime'      => $linePerformanceData['allowedTime'],
-            'marqueeText'      => $marqueeText,
-            'patterns'         => $patterns,
-            'patternId'        => $patternId,
-            'lines'            => $lines,
-            'selectedLineId'   => $selectedLineId,
+            'linePerformances' => $linePerformances,
+            'marqueeText'      => $this->marqueeTextService->get($lineId),
+            ...$lineData,
         ]);
     }
 
-    public function fetchProductsTable() {
-
-        $products   = $this->productService->get();
+    /**
+     * Partial tabel WIP (auto-refresh AJAX).
+     */
+    public function fetchProductsTable()
+    {
+        $products = $this->productService->get();
 
         return view('dashboards.partials.product-table', compact('products'));
+    }
+
+    /**
+     * Data CT: pattern aktif, avg CT per POS, aktivitas terbaru, trend scatter.
+     */
+    private function cycleTimeData(int $lineId): array
+    {
+        // 1. Pattern aktif
+        $active        = $this->cycleTimeQueryService->getActivePattern();
+        $activePattern = $active['data'];
+
+        // 2. Avg CT per POS hari ini
+        $summary      = $this->realtimeService->getTodaySummary($active['id'], $lineId);
+        $realtimeData = $this->realtimeService->calculateRealtime($activePattern, $summary);
+
+        $historyQuery = fn () => SensorHistory::query()->where('line_id', $lineId)
+            ->when($active['id'], fn ($q) => $q->where('pattern_id', $active['id']));
+
+        // 3. Trend scatter: shift terakhir yang ada data (sama dengan default CT Monitoring)
+        [$date, $shiftId] = $this->filterService->resolve($active['id'], null, null);
+        $trendData = $this->summaryService->getScatterData(
+            $this->filterService->apply($historyQuery()->with('sensor:id,name'), $date, $shiftId),
+            $activePattern
+        );
+
+        return [
+            'activePattern'  => $activePattern,
+            'patterns'       => $this->cycleTimeQueryService->getAllPatterns(),
+            'realtimeData'   => $realtimeData,
+            'recentActivity' => $this->realtimeService->getRecentActivity($activePattern, $lineId, 5),
+            'trendData'      => $trendData,
+        ];
+    }
+
+    /**
+     * Matrix jumlah SOP per security rank (A, C) & level (1–4); E = SOP tanpa RA.
+     */
+    private function securityMatrix(int $lineId): array
+    {
+        $countSops = fn (string $rank, int $level) => Sop::query()->where('line_id', $lineId)
+            ->whereHas('riskAssessment', fn ($q) => $q->where('ra_security_rank', $rank)->where('ra_level', $level))
+            ->count();
+
+        $matrix = [];
+
+        foreach (['A', 'C'] as $rank) {
+            foreach ([1, 2, 3, 4] as $level) {
+                $matrix[$rank][$level] = $countSops($rank, $level);
+            }
+        }
+
+        $matrix['E']['no_ra'] = Sop::query()->where('line_id', $lineId)->whereDoesntHave('riskAssessment')->count();
+
+        return $matrix;
     }
 }

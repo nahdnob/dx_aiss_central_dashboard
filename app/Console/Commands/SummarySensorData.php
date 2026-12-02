@@ -7,20 +7,13 @@ use Illuminate\Support\Facades\Log;
 
 use App\Services\Sensor\SensorSummaryService;
 
+/**
+ * Update sensor_summaries (avg / max / min) jam kerja berjalan. Jadwal: tiap menit.
+ */
 class SummarySensorData extends Command
 {
-    /**
-     * The name and signature of the console command.
-     *
-     * @var string
-     */
     protected $signature = 'sensor:summary-data';
 
-    /**
-     * The console command description.
-     *
-     * @var string
-     */
     protected $description = 'Summarize sensor data automatically';
 
     public function __construct(
@@ -29,15 +22,13 @@ class SummarySensorData extends Command
         parent::__construct();
     }
 
-    /**
-     * Execute the console command.
-     */
     public function handle()
     {
         Log::info('[COMMAND][SENSOR][START] summary-data');
 
         try {
 
+            // 1. Jalankan summary
             $this->service->run();
 
             $this->info('Sensor data summarized successfully.');
@@ -47,6 +38,7 @@ class SummarySensorData extends Command
 
         } catch (\Throwable $e) {
 
+            // 2. Error → log + trace
             Log::error('[COMMAND][SENSOR][FAILED]', [
                 'message' => $e->getMessage(),
                 'file'    => $e->getFile(),

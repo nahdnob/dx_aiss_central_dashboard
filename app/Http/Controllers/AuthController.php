@@ -2,104 +2,47 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Support\Facades\Auth;   // Untuk login, logout, cek status auth
-use Illuminate\Support\Facades\Hash;   // Untuk hash password
+use Illuminate\Support\Facades\Auth;   // login, logout, cek auth
 
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
-use App\Models\Line;
-use App\Models\User;
-
+/**
+ * Login / logout (via modal di navbar). Login pakai NPK.
+ * User baru dibuat admin lewat UserController.
+ */
 class AuthController extends Controller
 {
-    // Tampilkan form login
-    public function showLoginForm()
-    {
-        // Sudah login: arahkan ke halaman sesuai status pilihan line
-        if (Auth::check()) {
-            return redirect()->route(
-                session('selected_line_id') ? 'system-managers.index' : 'dashboards.index'
-            );
-        }
-
-        // Ambil daftar line untuk form login
-        $lines = Line::orderBy('name')->get();
-
-        return view('auth.login', compact('lines'));
-    }
-
-    // Registrasi user baru
-    public function register(Request $request) {
-
-        // Validasi input
-        $request->validate([
-            'npk'      => 'required|unique:users',
-            'name'     => 'required',
-            'image'    => 'nullable|image|mimes:jpg,jpeg,png|max:2048',
-            'password' => 'required|min:8'
-        ],[
-            'npk.required'      => 'NPK wajib diisi',
-            'npk.unique'        => 'NPK sudah terdaftar',
-            'name.required'     => 'Nama wajib diisi',
-            'image.image'       => 'File harus berupa gambar',
-            'image.mimes'       => 'Format gambar harus JPG, JPEG, atau PNG',
-            'image.max'         => 'Ukuran gambar maksimal 2MB',
-            'password.required' => 'Password wajib diisi',
-            'password.min'      => 'Password minimal 8 karakter'
-        ]);
-
-        $imagePath = null;
-
-        // Simpan foto (jika ada)
-        if ($request->hasFile('image')) {
-
-            $imagePath = $request->file('image')->store('users', 'public');
-        }
-
-        // Simpan user baru
-        $user = User::create([
-            'npk'      => $request->npk,
-            'name'     => $request->name,
-            'role'     => 'user',
-            'image'    => $imagePath,
-            'password' => Hash::make($request->password) // Password di-hash
-        ]);
-
-        Auth::login($user); // Auto-login setelah daftar
-
-        return redirect()->route('dashboards.index')
-            ->with('success', 'Registrasi berhasil, selamat datang!');
-    }
-
-    // User login
+    /**
+     * Login dari modal navbar. Response JSON (AJAX) atau redirect (fallback non-JS).
+     */
     public function login(Request $request) {
 
-        // Validasi input login
+        // 1. Validasi
         $credentials = $request->validate([
             'npk'      => 'required',
             'password' => 'required'
         ]);
 
-        // Verify credentials without authenticating until a line is selected.
-        if (Auth::validate($credentials)) {
-            $user = User::where('npk', $credentials['npk'])->firstOrFail();
+        // 2. Login berhasil
+        if (Auth::attempt($credentials, $request->boolean('remember'))) {
+            // 2.1 Regenerate session ID (isi session, termasuk line terpilih, tetap ada)
+            $request->session()->regenerate();
 
-            $request->session()->put('pending_login', [
-                'user_id'  => $user->id,
-                'remember' => $request->boolean('remember'),
-            ]);
+            // 2.2 Redirect ke halaman yang tadi diminta, default Home
+            $redirect = $request->session()->pull('url.intended', route('dashboards.index'));
 
             if ($request->wantsJson()) {
                 return response()->json([
-                    'success'    => true,
+                    'success'  => true,
+                    'redirect' => $redirect,
                 ]);
             }
 
-            return redirect()->route('line-selector.index');
+            return redirect()->to($redirect)
+                ->with('success', 'Selamat datang, ' . Auth::user()->name . '!');
         }
 
-        // Login gagal
+        // 3. Login gagal → 401 (JSON)
         if ($request->wantsJson()) {
             return response()->json([
                 'success' => false,
@@ -107,17 +50,32 @@ class AuthController extends Controller
             ], 401);
         }
 
-        return back()->with('error', 'NPK atau password salah')->withInput(); // Kembalikan input lama (password tidak ikut)
+        // 3.1 Fallback non-JS → Home dengan modal login terbuka
+        return redirect()->route('dashboards.index', ['login' => 1])
+            ->with('error', 'NPK atau password salah')
+            ->withInput($request->only('npk'));
     }
 
-    // Proses logout
+    /**
+     * Logout, line terpilih tetap dipertahankan (dashboard publik).
+     */
     public function logout(Request $request) {
 
+        // 1. Simpan line terpilih
+        $line = array_filter([
+            'selected_line_id'   => $request->session()->get('selected_line_id'),
+            'selected_line_name' => $request->session()->get('selected_line_name'),
+        ]);
+
+        // 2. Logout, reset session & CSRF token
         Auth::logout();
 
-        $request->session()->invalidate();      // Hapus session
-        $request->session()->regenerateToken(); // Buat CSRF token baru
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
-        return redirect('/')->with('success', 'Logout berhasil!');
+        // 3. Kembalikan line terpilih ke session baru
+        $request->session()->put($line);
+
+        return redirect()->route('dashboards.index')->with('success', 'Logout berhasil!');
     }
 }

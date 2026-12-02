@@ -7,11 +7,17 @@ use App\Models\LinePerformance;
 use Illuminate\Http\Request;
 use Illuminate\Http\RedirectResponse;
 
+/**
+ * CRUD line performance (target vs actual OEE per bulan) line terpilih.
+ */
 class LinePerformanceController extends Controller
 {
+	/**
+	 * List per line, urut tahun & bulan terbaru, 10 per halaman.
+	 */
 	public static function index() {
-										
-		$linePerformances = LinePerformance::select('id', 'line_id', 'month', 'year', 'target', 'actual')
+
+		$linePerformances = LinePerformance::query()->select('id', 'line_id', 'month', 'year', 'target', 'actual')
 										   ->where('line_id', session('selected_line_id'))
 										   ->orderBy('year', 'desc')
 										   ->orderByRaw("FIELD(month,'January','February','March','April','May','June', 'July','August','September','October','November','December') DESC")
@@ -20,38 +26,12 @@ class LinePerformanceController extends Controller
 		return view('line-performances.index', compact('linePerformances'));
 	}
 
-	public function search(Request $request) {
-
-		$q     = $request->q;
-		$group = $request->group;
-
-		$query = LinePerformance::select('id', 'line_id', 'month', 'year', 'target', 'actual')
-								->where('line_id', session('selected_line_id'));
-
-		if ($q) {
-			$query->where(function ($q2) use ($q) {
-				$q2->where('month', 'like', "%$q%")->orWhere('year', 'like', "%$q%");
-			});
-		}
-
-		if ($group === 'month') {
-			$query->selectRaw('month, SUM(target) as target, SUM(actual) as actual')->groupBy('month');
-		}
-
-		if ($group === 'year') {
-			$query->selectRaw('year, SUM(target) as target, SUM(actual) as actual')->groupBy('year');
-		}
-
-		if ($group === 'month_year') {
-			$query->selectRaw('month, year, SUM(target) as target, SUM(actual) as actual')->groupBy('month', 'year');
-		}
-
-		return response()->json($query->get());
-	}
-
+	/**
+	 * Tambah data.
+	 */
 	public function store(Request $request):RedirectResponse {
 
-		//validate form
+		// 1. Validasi (angka, maks 2 desimal)
 		$request->validate([
 			'line-performance-month'  => 'required|string',
 			'line-performance-year'   => 'required|string',
@@ -59,11 +39,12 @@ class LinePerformanceController extends Controller
 			'line-performance-actual' => 'required|regex:/^\d+(\.\d{1,2})?$/',
 		]);
 
+		// 2. Normalisasi desimal koma → titik
 		$targetValue = str_replace(',', '.', $request->input('line-performance-target'));
 		$actualValue = str_replace(',', '.', $request->input('line-performance-actual'));
 
-		//create product
-		LinePerformance::create([
+		// 3. Simpan
+		LinePerformance::query()->create([
 			'month'         => $request->input('line-performance-month'),
 			'year'          => $request->input('line-performance-year'),
 			'target'        => $targetValue,
@@ -71,22 +52,26 @@ class LinePerformanceController extends Controller
 			'line_id'       => session('selected_line_id'),
 		]);
 
-		//redirect to dashboard
+		// 4. Redirect
 		return redirect()->route('line-performance.index')->with(['success' => 'Data Berhasil Disimpan!']);
 	}
 
+	/**
+	 * Data untuk modal edit (JSON).
+	 */
 	public function edit(string $id) {
 
-		//get product by ID
-		$linep = LinePerformance::select('id', 'line_id', 'month', 'year', 'target', 'actual')->findOrFail($id);
+		$linep = LinePerformance::query()->select('id', 'line_id', 'month', 'year', 'target', 'actual')->findOrFail($id);
 
-		//return JSON response
 		return response()->json($linep);
 	}
 
+	/**
+	 * Update data.
+	 */
 	public function update(Request $request, $id):RedirectResponse {
 
-		// Validasi input
+		// 1. Validasi (angka, maks 2 desimal)
 		$request->validate([
 			'month'  => 'required|string',
 			'year'   => 'required|string',
@@ -94,9 +79,10 @@ class LinePerformanceController extends Controller
 			'actual' => 'required|regex:/^\d+(\.\d{1,2})?$/',
 		]);
 
-		// Mengambil produk berdasarkan ID dan memperbarui datanya
-		$linep = LinePerformance::select('id', 'line_id', 'month', 'year', 'target', 'actual')->findOrFail($id);
-	
+		// 2. Data lama
+		$linep = LinePerformance::query()->select('id', 'line_id', 'month', 'year', 'target', 'actual')->findOrFail($id);
+
+		// 3. Normalisasi desimal koma → titik, lalu update
 		$targetValue = str_replace(',', '.', $request->input('target'));
 		$actualValue = str_replace(',', '.', $request->input('actual'));
 
@@ -107,14 +93,17 @@ class LinePerformanceController extends Controller
 			'actual' => $actualValue,
 		]);
 
-		// Redirect atau mengembalikan respon setelah update
+		// 4. Redirect
 		return redirect()->route('line-performance.index')->with(['success' => 'Data Berhasil Diupdate!']);
 	}
 
+	/**
+	 * Hapus data.
+	 */
 	public function destroy($id){
-		
-		$linePerformance = LinePerformance::findOrFail($id);
-		
+
+		$linePerformance = LinePerformance::query()->findOrFail($id);
+
     	$linePerformance->delete();
 
     return redirect()->route('line-performance.index')->with(['success' => 'Data Berhasil Dihapus!']);

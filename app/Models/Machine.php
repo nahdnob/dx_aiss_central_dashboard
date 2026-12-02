@@ -9,6 +9,8 @@ use App\Models\Line;
 
 class Machine extends Model
 {
+    use \App\Models\Concerns\LogsActivity;   // activity log create / update / delete
+
     use HasFactory;
 
     protected $fillable = [
@@ -36,5 +38,11 @@ class Machine extends Model
     public function sops()
     {
         return $this->belongsToMany(Sop::class, 'machine_sop', 'machine_id', 'sop_id')->withTimestamps();
+    }
+
+    /** Label di activity log */
+    public function activityLabel(): string
+    {
+        return "{$this->asset_no} - {$this->asset_name}";
     }
 }

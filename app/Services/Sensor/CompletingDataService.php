@@ -13,19 +13,27 @@ use App\Services\Sensor\SensorLimitService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
 
+/**
+ * Lengkapi sensor_histories: hitung duration (CT) & status OK / NG dari selisih pembacaan.
+ */
 class CompletingDataService
 {
     public function __construct(
-        private SensorContextService $context,
-        private SensorLimitService $limit
+        private SensorContextService $context,      // shift, jam kerja, pattern aktif
+        private SensorLimitService $limit           // UCL / LCL
     ) {}
 
+    /**
+     * Proses semua line untuk shift & jam kerja saat ini.
+     */
     public function run(): void
     {
+        // 1. Waktu & tanggal produksi
         $now  = now();
         $time = $now->format('H:i:s');
         $date = production_date($now);
 
+        // 2. Shift & jam kerja aktif, di luar jam kerja → skip
         $shift    = $this->context->currentShift($time);
         $workHour = $this->context->currentWorkHour($time);
 
@@ -34,15 +42,21 @@ class CompletingDataService
             return;
         }
 
+        // 3. Batas jam shift (awal jam ke-1 s/d akhir jam terakhir)
         $hour = $this->context->shiftBoundary($shift);
 
+        // 4. Proses per line
         foreach (Line::all() as $line) {
             $this->processLine($line->id, $date, $hour, $workHour);
         }
     }
 
+    /**
+     * Hitung duration untuk semua sensor di pattern aktif line ini.
+     */
     private function processLine(int $lineId, string $date, array $hour, int $workHour): void
     {
+        // 1. Pattern aktif + UCL / LCL
         $patternId = $this->context->currentPattern($lineId);
 
         if (!$patternId) {
@@ -52,12 +66,12 @@ class CompletingDataService
 
         $limit = $this->limit->get($patternId);
 
-        $sensors = Pattern::findOrFail($patternId, ['*'])->sensors;
+        $sensors = Pattern::query()->findOrFail($patternId, ['*'])->sensors;
 
         foreach ($sensors as $sensor) {
 
-            // 1️⃣ Sensor Summary
-            $summaryId = SensorSummary::whereBetween(
+            // 2. Summary jam ini (untuk relasi sensor_summary_id)
+            $summaryId = SensorSummary::query()->whereBetween(
                     'created_at',
                     [$date.' '.$hour['first_start'], $date.' '.$hour['last_end']],
                     'and',
@@ -71,8 +85,8 @@ class CompletingDataService
                 ])
                 ->value('id');
 
-            // 2️⃣ Ambil data belum diproses
-            $histories = SensorHistory::where('sensor_id', '=', $sensor->id, 'and')
+            // 3. Pembacaan sensor dalam shift ini, urut waktu
+            $histories = SensorHistory::query()->where('sensor_id', '=', $sensor->id, 'and')
                                       ->where('line_id', $lineId)
                                       ->whereBetween('time', [
                                           $date.' '.$hour['first_start'],
@@ -85,10 +99,10 @@ class CompletingDataService
                 continue;
             }
 
-            // 3️⃣ Hitung durasi per record
+            // 4. Duration per record = selisih dengan record sebelumnya
             for ($i = 1; $i < $histories->count(); $i++) {
 
-                // SKIP jika sudah dihitung
+                // 4.1 Skip yang sudah dihitung
                 if (!is_null($histories[$i]->duration)) {
                     continue;
                 }
@@ -98,17 +112,19 @@ class CompletingDataService
 
                 $diff = $prev->diffInSeconds($curr);
 
-                // Proteksi gap
+                // 4.2 Skip gap terlalu besar (> 3× UCL × cycle, mis. line berhenti)
                 $cycle = (int) $sensor->pivot->cycle;
 
                 if ($diff > ($limit['ucl'] * $cycle * 3)) {
                     continue;
                 }
 
+                // 4.3 Duration per pcs & status (1 = dalam LCL..UCL)
                 $duration = $diff / $cycle;
 
                 $status = ($duration < $limit['lcl'] || $duration > $limit['ucl']) ? 0 : 1;
 
+                // 4.4 Simpan
                 $histories[$i]->update([
                     'sensor_summary_id' => $summaryId,
                     'pattern_id'        => $patternId,

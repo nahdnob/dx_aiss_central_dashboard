@@ -2,7 +2,7 @@
      supaya header sticky menempel di atas area scroll tersebut.
      Tinggi TETAP: header 56px + baris 74px. Garis pemisah memakai inset shadow
      (tidak menambah tinggi), sehingga 6 baris = 56 + 6 x 74 = 500px.
-     Jika tinggi ini diubah, sesuaikan juga h-[500px] di system-managers/index.
+     Jika tinggi ini diubah, sesuaikan juga h-[500px] di dashboards/index.
      Tinggi baris bisa diperbesar container lewat CSS var --wip-row-h (default 74px).
      Jika data < 6, sisa baris diisi baris kosong agar tabel tetap penuh. --}}
 @php
@@ -10,7 +10,7 @@
     $rowClass = 'h-[var(--wip-row-h,74px)] bg-white shadow-[inset_0_-1px_0_#e5e7eb]';
 @endphp
 <div class="relative sm:rounded-lg">
-    <table class="w-full text-sm text-left text-gray-500">
+    <table class="tabular-nums w-full text-sm text-left text-gray-500">
         <thead class="sticky top-0 z-10 text-xs font-bold text-white uppercase bg-gray-700 shadow-[inset_0_-2px_0_#1f2937]">
             <tr class="h-14">
                 <th scope="col" class="px-6 py-0 text-sm tracking-wide text-center">Part Number</th>

@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-//import model
 use App\Models\ProductSummary;
 use App\Models\ProductIn;
 use App\Services\Production\ProductStatsService;
@@ -10,15 +9,19 @@ use App\Services\Production\SummaryService;
 
 use Illuminate\Http\Request;
 
+/**
+ * Halaman produksi: kartu statistik, summary per part number, log product in.
+ * Tiap bagian punya endpoint partial untuk auto-refresh (no-store cache).
+ */
 class ProductController extends Controller
 {
     public function __construct(
-        private SummaryService $summaryService,
-        private ProductStatsService $statsService,
+        private SummaryService $summaryService,     // product_summaries
+        private ProductStatsService $statsService,  // part number terakhir & WIP
     ) {}
 
     /**
-     * Display a listing of the resource.
+     * Halaman lengkap.
      */
     public function index(Request $request)
     {
@@ -29,6 +32,7 @@ class ProductController extends Controller
         ]);
     }
 
+    /** Partial kartu statistik */
     public function stats()
     {
         return response()
@@ -51,15 +55,26 @@ class ProductController extends Controller
             ->header('Cache-Control', 'no-store');
     }
 
+    /* =====================================================================
+     |  DATA
+     * ===================================================================== */
+
+    /**
+     * Statistik line terpilih.
+     */
     private function statsData(): array
     {
         return $this->statsService->get(session('selected_line_id'));
     }
 
+    /**
+     * Summary per part number + total in / out.
+     */
     private function summaryData(): array
     {
         $lineId = session('selected_line_id');
 
+        // 1. Subquery: time_out terakhir dalam range id summary (first_id..last_id)
         $timeOutSub = ProductIn::query()
             ->join('product_outs', 'product_outs.id', '=', 'product_ins.product_out_id')
             ->whereColumn('product_ins.line_id', 'product_summaries.line_id')
@@ -67,12 +82,13 @@ class ProductController extends Controller
             ->whereColumn('product_ins.id', '<=', 'product_summaries.last_id')
             ->selectRaw('MAX(product_outs.time_out)');
 
-        $products = ProductSummary::where('line_id', $lineId)
+        // 2. Summary urut time_in pertama terbaru, 10 per halaman (param page_products)
+        $products = ProductSummary::query()->where('line_id', $lineId)
             ->select('product_summaries.*')
             ->addSelect(['last_time_out' => $timeOutSub])
             ->with('firstProductIn:id,part_number,time_in')
             ->orderByDesc(
-                ProductIn::select('time_in')
+                ProductIn::query()->select('time_in')
                     ->whereColumn('product_ins.id', 'product_summaries.first_id')
             )
             ->orderByDesc('product_summaries.id')
@@ -80,19 +96,24 @@ class ProductController extends Controller
             ->withPath(route('products.index'))
             ->withQueryString();
 
-        $totalIn   = ProductSummary::where('line_id', $lineId)->sum('qty_in');
-        $totalOut  = ProductSummary::where('line_id', $lineId)->sum('qty_out');
-        $runningId = ProductSummary::where('line_id', $lineId)->max('id');
+        // 3. Total qty & summary yang sedang berjalan (id terakhir)
+        $totalIn   = ProductSummary::query()->where('line_id', $lineId)->sum('qty_in');
+        $totalOut  = ProductSummary::query()->where('line_id', $lineId)->sum('qty_out');
+        $runningId = ProductSummary::query()->where('line_id', $lineId)->max('id');
 
         return compact('products', 'totalIn', 'totalOut', 'runningId');
     }
 
+    /**
+     * Log product_ins + product_out pasangannya, search by part_id.
+     */
     private function logData(Request $request): array
     {
         $search = $request->input('search');
         $lineId = session('selected_line_id');
 
-        $datas = ProductIn::where('line_id', $lineId)
+        // 10 per halaman (param page_parts)
+        $datas = ProductIn::query()->where('line_id', $lineId)
             ->select('id', 'product_out_id', 'part_id', 'part_number', 'time_in', 'quantity')
             ->with('productOut:id,tag_id,part_number,time_out')
             ->when($search, fn ($q) => $q->where('part_id', 'like', "%{$search}%"))
