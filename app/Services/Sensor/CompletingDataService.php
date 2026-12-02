@@ -66,12 +66,12 @@ class CompletingDataService
 
         $limit = $this->limit->get($patternId);
 
-        $sensors = Pattern::findOrFail($patternId, ['*'])->sensors;
+        $sensors = Pattern::query()->findOrFail($patternId, ['*'])->sensors;
 
         foreach ($sensors as $sensor) {
 
             // 2. Summary jam ini (untuk relasi sensor_summary_id)
-            $summaryId = SensorSummary::whereBetween(
+            $summaryId = SensorSummary::query()->whereBetween(
                     'created_at',
                     [$date.' '.$hour['first_start'], $date.' '.$hour['last_end']],
                     'and',
@@ -86,7 +86,7 @@ class CompletingDataService
                 ->value('id');
 
             // 3. Pembacaan sensor dalam shift ini, urut waktu
-            $histories = SensorHistory::where('sensor_id', '=', $sensor->id, 'and')
+            $histories = SensorHistory::query()->where('sensor_id', '=', $sensor->id, 'and')
                                       ->where('line_id', $lineId)
                                       ->whereBetween('time', [
                                           $date.' '.$hour['first_start'],

@@ -38,8 +38,8 @@ class SensorSummaryService
         }
 
         // 3. Jam kerja pertama & terakhir shift ini
-        $first = WorkHour::where('shift_id', '=', $shift, 'and')->orderBy('id', 'asc')->first();
-        $last  = WorkHour::where('shift_id', '=', $shift, 'and')->orderBy('id', 'desc')->first();
+        $first = WorkHour::query()->where('shift_id', '=', $shift, 'and')->orderBy('id', 'asc')->first();
+        $last  = WorkHour::query()->where('shift_id', '=', $shift, 'and')->orderBy('id', 'desc')->first();
 
         $hour = [
             'first_id'   => $first->id,
@@ -68,12 +68,12 @@ class SensorSummaryService
             return;
         }
 
-        $sensors = Pattern::find($pattern, ['*'])->sensors;
+        $sensors = Pattern::query()->find($pattern, ['*'])->sensors;
 
         foreach ($sensors as $sensor) {
 
             // 2. Summary jam ini untuk sensor ini
-            $summary = SensorSummary::select(['id','work_hour_id', 'pattern_id', 'sensor_id', 'line_id', 'average', 'maximal', 'minimal'])
+            $summary = SensorSummary::query()->select(['id','work_hour_id', 'pattern_id', 'sensor_id', 'line_id', 'average', 'maximal', 'minimal'])
                                     ->whereBetween('created_at', [$date . ' ' . $hour['first_start'], $date . ' ' . $hour['last_end']], 'and', false)
                                     ->where('work_hour_id', '=', $workHour, 'and')
                                     ->where('pattern_id', '=', $pattern, 'and')
@@ -84,7 +84,7 @@ class SensorSummaryService
             // 3. Belum ada → buat baris kosong (diisi di run berikutnya)
             if (!$summary) {
 
-                SensorSummary::create(
+                SensorSummary::query()->create(
                     [
                         'work_hour_id' => $workHour,
                         'pattern_id'   => $pattern,
@@ -100,7 +100,7 @@ class SensorSummaryService
                 // 4. Sudah ada → hitung avg / max / min dari history status OK
                 $summaryId = $summary->id;
 
-                $datas = SensorHistory::whereBetween('time', [$date . ' ' . $hour['first_start'], $date . ' ' . $hour['last_end']], 'and', false)
+                $datas = SensorHistory::query()->whereBetween('time', [$date . ' ' . $hour['first_start'], $date . ' ' . $hour['last_end']], 'and', false)
                                       ->where('sensor_summary_id', '=', $summaryId, 'and')
                                       ->where('status', '=', 1, 'and')
                                       ->pluck('duration');

@@ -19,7 +19,7 @@ class BestRecordController extends Controller
 
         // 1. Query NCD line ini
         $q     = $request->input('search');
-        $query = Ncd::where('line_id', session('selected_line_id'));
+        $query = Ncd::query()->where('line_id', session('selected_line_id'));
 
         // 2. Filter search
         if ($q) {
@@ -55,7 +55,7 @@ class BestRecordController extends Controller
         ]);
 
 		// 2. Simpan
-		Ncd::create([
+		Ncd::query()->create([
 			'date'          => $request->input('date'),
 			'claim'         => $request->input('claim'),
 			'action'        => $request->input('action'),
@@ -83,7 +83,7 @@ class BestRecordController extends Controller
         ]);
 
         // 2. Simpan
-        $ncd = Ncd::findOrFail($id);
+        $ncd = Ncd::query()->findOrFail($id);
         $ncd->update($request->all());
 
         return redirect()->route('best-records.index')->with(['success' => 'Data Berhasil Diperbarui!']);
@@ -94,7 +94,7 @@ class BestRecordController extends Controller
      */
     public function destroy($id):RedirectResponse{
 
-        $ncd = Ncd::findOrFail($id);
+        $ncd = Ncd::query()->findOrFail($id);
         $ncd->delete();
 
         return redirect()->route('best-records.index')->with(['success' => 'Data Berhasil Dihapus!']);

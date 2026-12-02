@@ -57,7 +57,7 @@ class UserController extends Controller
         }
 
         // 4. Simpan
-        User::create($validated);
+        User::query()->create($validated);
 
         return redirect()->route('users.index')->with('success', 'User berhasil ditambahkan.');
     }

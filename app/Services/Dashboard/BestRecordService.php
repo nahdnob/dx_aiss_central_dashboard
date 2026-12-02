@@ -14,8 +14,8 @@ class BestRecordService
     public function get(): array
     {
         // 1. Semua tanggal NCD & NCD terakhir
-        $dates   = Ncd::pluck('date');
-        $lastDay = Ncd::orderBy('date', 'desc')->value('date');
+        $dates   = Ncd::query()->pluck('date');
+        $lastDay = Ncd::query()->orderBy('date', 'desc')->value('date');
 
         $lastDay = Carbon::parse($lastDay);
         $today   = Carbon::now();

@@ -22,7 +22,7 @@ class MarqueeTextController extends Controller{
 		]);
 
 		// 2. Ambil baris pertama, belum ada → buat baru
-		$marquee = MarqueeText::first();
+		$marquee = MarqueeText::query()->first();
 
 		if (!$marquee) {
 			$marquee = new MarqueeText();

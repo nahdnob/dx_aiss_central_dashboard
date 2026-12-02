@@ -53,7 +53,7 @@ class ProductService
         [, $overflow] = $this->applyStatus($this->openProducts());
 
         foreach (array_chunk($overflow, 500) as $partIds) {
-            $closed += ProductIn::whereIn('part_id', $partIds)
+            $closed += ProductIn::query()->whereIn('part_id', $partIds)
                 ->where('is_processed', 0)
                 ->update(['is_processed' => 1]);
         }
@@ -66,7 +66,7 @@ class ProductService
      */
     private function openProducts(): array
     {
-        return ProductIn::select('part_id', 'part_number', 'time_in', 'quantity', 'created_at')
+        return ProductIn::query()->select('part_id', 'part_number', 'time_in', 'quantity', 'created_at')
             ->whereNull('product_out_id')
             ->where('is_processed', 0)
             ->orderBy('time_in', 'desc')
@@ -86,7 +86,7 @@ class ProductService
         $closed = 0;
 
         // 1. Line yang masih punya WIP open
-        $lineIds = ProductIn::whereNull('product_out_id')
+        $lineIds = ProductIn::query()->whereNull('product_out_id')
             ->where('is_processed', 0)
             ->distinct()
             ->pluck('line_id');
@@ -98,7 +98,7 @@ class ProductService
             }
 
             // 3. Part number Final Assy terakhir
-            $finalPartNumber = ProductOut::where('line_id', $lineId)
+            $finalPartNumber = ProductOut::query()->where('line_id', $lineId)
                 ->latest('time_out')
                 ->latest('id')
                 ->value('part_number');
@@ -108,7 +108,7 @@ class ProductService
             }
 
             // 4. time_in tertua product_ins open dengan part number tsb
-            $oldestCurrent = ProductIn::where('line_id', $lineId)
+            $oldestCurrent = ProductIn::query()->where('line_id', $lineId)
                 ->whereNull('product_out_id')
                 ->where('is_processed', 0)
                 ->where('part_number', $finalPartNumber)
@@ -119,7 +119,7 @@ class ProductService
             }
 
             // 5. Tutup semua yang masuk sebelumnya
-            $closed += ProductIn::where('line_id', $lineId)
+            $closed += ProductIn::query()->where('line_id', $lineId)
                 ->whereNull('product_out_id')
                 ->where('is_processed', 0)
                 ->where('time_in', '<', $oldestCurrent)
@@ -236,7 +236,7 @@ class ProductService
         $end     = $start->copy()->addHours(2);
 
         // 2. Tambah menit istirahat yang overlap dengan range tsb
-        $workHours = WorkHour::where('shift_id', $shiftId)
+        $workHours = WorkHour::query()->where('shift_id', $shiftId)
                              ->orderBy('hour_number')
                              ->get();
 
@@ -267,7 +267,7 @@ class ProductService
     /** shift_id dari jam (shift lewat tengah malam tidak tercakup) */
     private function getShiftId(string $time): ?int {
 
-        return Shift::where(function ($query) use ($time) {
+        return Shift::query()->where(function ($query) use ($time) {
 
             $query->where('time_start', '<=', $time)->where('time_end', '>', $time);
 

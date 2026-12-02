@@ -12,6 +12,6 @@ class PatternService
 {
     public function get(int $lineId): Collection
     {
-        return Pattern::where('line_id', $lineId)->get();
+        return Pattern::query()->where('line_id', $lineId)->get();
     }
 }

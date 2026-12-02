@@ -26,7 +26,7 @@ class ProductInService
      */
     public function sync(): void {
 
-        foreach (Line::whereNotNull('pokayoke_path')->get() as $line) {
+        foreach (Line::query()->whereNotNull('pokayoke_path')->get() as $line) {
             $this->syncLine($line);
         }
     }
@@ -51,7 +51,7 @@ class ProductInService
         // 2. Shift aktif, data terakhir, path file shift ini
         $today    = now();
         $shift    = $this->shifts->current($today);
-        $lastData = ProductIn::where('line_id', $line->id)->orderByDesc('id')->first();
+        $lastData = ProductIn::query()->where('line_id', $line->id)->orderByDesc('id')->first();
 
         $folderDate = $shift['folder_date'] ?? $today->copy();
         $filePath   = ($shift && $shift['folder'])
@@ -144,7 +144,7 @@ class ProductInService
                 if ($product) {
                     // 4. Update summary, skip jika data lama sudah masuk range summary (first_id..last_id)
                     $alreadyCovered = !$product->wasRecentlyCreated
-                        && ProductSummary::where('line_id', $product->line_id)
+                        && ProductSummary::query()->where('line_id', $product->line_id)
                             ->where('first_id', '<=', $product->id)
                             ->where('last_id', '>=', $product->id)
                             ->exists();
@@ -211,7 +211,7 @@ class ProductInService
         $dateTimeIn = $baseDate->format('Y-m-d') . ' ' . $parsed['timeIn'];
 
         // 3. Insert jika belum ada
-        return ProductIn::firstOrCreate(
+        return ProductIn::query()->firstOrCreate(
             [
                 'line_id' => $line->id,
                 'part_id' => $parsed['partId'],

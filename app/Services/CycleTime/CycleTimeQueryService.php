@@ -16,7 +16,7 @@ class CycleTimeQueryService
     public function getActivePattern()
     {
         $lineId    = session('selected_line_id');
-        $patternId = PatternHistory::where('line_id', $lineId)
+        $patternId = PatternHistory::query()->where('line_id', $lineId)
             ->latest()
             ->value('pattern_id');
 
@@ -33,6 +33,6 @@ class CycleTimeQueryService
      */
     public function getAllPatterns()
     {
-        return Pattern::where('line_id', session('selected_line_id'))->orderBy('name')->get();
+        return Pattern::query()->where('line_id', session('selected_line_id'))->orderBy('name')->get();
     }
 }

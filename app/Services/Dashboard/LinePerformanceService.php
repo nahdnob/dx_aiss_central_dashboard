@@ -12,7 +12,7 @@ class LinePerformanceService
     public function get(): array
     {
         // 1. 3 bulan terakhir, lalu dibalik → urut lama ke baru
-        $linePerformances = LinePerformance::orderBy('year', 'desc')
+        $linePerformances = LinePerformance::query()->orderBy('year', 'desc')
                                            ->orderByRaw("FIELD(month,'January','February','March','April','May','June','July','August','September','October','November','December') DESC")
                                            ->take(3)
                                            ->get()

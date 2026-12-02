@@ -11,6 +11,6 @@ class PatternHistoryService
 {
     public function get(int $lineId): PatternHistory|null
     {
-        return PatternHistory::where('line_id', $lineId)->latest()->first();
+        return PatternHistory::query()->where('line_id', $lineId)->latest()->first();
     }
 }

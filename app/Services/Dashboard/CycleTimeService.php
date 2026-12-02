@@ -19,17 +19,17 @@ class CycleTimeService
 
     public function get(int $lineId){
         // 1. Sensor line, tanggal produksi, batas shift, batas Y chart (UCL)
-        $sensors = Sensor::where('line_id', $lineId)->select('id','name')->get();
+        $sensors = Sensor::query()->where('line_id', $lineId)->select('id','name')->get();
         $date    = production_date(now());
         $hour    = $this->context->shiftBoundary($this->context->currentShift(now()->format('H:i:s')));
-        $maxY    = Pattern::where('id', $this->context->currentPattern($lineId))->value('max_time');
+        $maxY    = Pattern::query()->where('id', $this->context->currentPattern($lineId))->value('max_time');
 
         // 2. Cek ada data di shift ini
-        $hasData = SensorSummary::where('line_id', $lineId)->whereBetween('created_at', [$date . ' ' . $hour['first_start'], $date . ' ' . $hour['last_end']])->exists();
+        $hasData = SensorSummary::query()->where('line_id', $lineId)->whereBetween('created_at', [$date . ' ' . $hour['first_start'], $date . ' ' . $hour['last_end']])->exists();
 
         // 2.1 Belum ada → pakai tanggal & shift data terakhir
         if (!$hasData) {
-            $latest = SensorSummary::where('line_id', $lineId)->latest('created_at')->first();
+            $latest = SensorSummary::query()->where('line_id', $lineId)->latest('created_at')->first();
             if ($latest) {
                 $latestDate = \Carbon\Carbon::parse($latest->created_at);
                 $date       = production_date($latestDate);
@@ -40,7 +40,7 @@ class CycleTimeService
         // 3. Agregat summary per sensor (skip sensor tanpa data)
         foreach ($sensors as $sensor) {
 
-            $sensorQuery = SensorSummary::where('line_id', $lineId)
+            $sensorQuery = SensorSummary::query()->where('line_id', $lineId)
                                         ->whereBetween('created_at', [$date . ' ' . $hour['first_start'], $date . ' ' . $hour['last_end']])
                                         ->where('sensor_id', $sensor->id);
             if ($sensorQuery->exists()) {

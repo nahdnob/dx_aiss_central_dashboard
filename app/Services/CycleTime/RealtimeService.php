@@ -60,7 +60,7 @@ class RealtimeService
         $end   = $start->copy()->addDay();
 
         // 2. Query dasar (di atas except_time)
-        $query = SensorHistory::where('line_id', $lineId)
+        $query = SensorHistory::query()->where('line_id', $lineId)
             ->when($pattern, fn ($q) => $q->where('pattern_id', $pattern->id))
             ->whereBetween('time', [$start, $end])
             ->aboveExceptTime();

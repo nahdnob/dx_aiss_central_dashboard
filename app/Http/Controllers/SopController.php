@@ -23,7 +23,7 @@ class SopController extends Controller
         // 1. Query SOP line ini
         $search = $request->input('search');
         $lineId = session('selected_line_id');
-        $query  = Sop::where('line_id', $lineId)->with(['riskAssessment', 'dasgs', 'line']);
+        $query  = Sop::query()->where('line_id', $lineId)->with(['riskAssessment', 'dasgs', 'line']);
 
         // 2. Filter search (nama / sop_no)
         if ($search) {
@@ -35,9 +35,9 @@ class SopController extends Controller
 
         // 3. SOP (6 per halaman) + data dropdown
         $sops            = $query->orderBy('created_at', 'desc')->paginate(6);
-        $riskAssessments = RiskAssessment::where('line_id', $lineId)->orderBy('created_at', 'desc')->get();
-        $dasgs           = Dasg::where('line_id', $lineId)->orderBy('created_at', 'desc')->get();
-        $lines           = Line::orderBy('name')->get();
+        $riskAssessments = RiskAssessment::query()->where('line_id', $lineId)->orderBy('created_at', 'desc')->get();
+        $dasgs           = Dasg::query()->where('line_id', $lineId)->orderBy('created_at', 'desc')->get();
+        $lines           = Line::query()->orderBy('name')->get();
 
         // 4. Render view
         return view('documents.sop.index', compact('sops', 'riskAssessments', 'dasgs', 'lines'));
@@ -65,11 +65,11 @@ class SopController extends Controller
         }
 
         // 3. Simpan SOP
-        $sop = Sop::create(collect($validated)->except('ra_id')->toArray());
+        $sop = Sop::query()->create(collect($validated)->except('ra_id')->toArray());
 
         // 4. Hubungkan RA terpilih ke SOP ini
         if ($request->filled('ra_id')) {
-            RiskAssessment::where('id', $request->ra_id)->update(['sop_id' => $sop->id]);
+            RiskAssessment::query()->where('id', $request->ra_id)->update(['sop_id' => $sop->id]);
         }
 
         return redirect()->route('sops.index')->with('success', 'SOP document created successfully.');
@@ -102,13 +102,13 @@ class SopController extends Controller
         $sop->update(collect($validated)->except('ra_id')->toArray());
 
         // 4. Lepas RA lama (jika ganti RA)
-        RiskAssessment::where('sop_id', $sop->id)
+        RiskAssessment::query()->where('sop_id', $sop->id)
             ->where('id', '!=', $request->ra_id)
             ->update(['sop_id' => null]);
 
         // 5. Pasang RA baru
         if ($request->filled('ra_id')) {
-            RiskAssessment::where('id', $request->ra_id)->update(['sop_id' => $sop->id]);
+            RiskAssessment::query()->where('id', $request->ra_id)->update(['sop_id' => $sop->id]);
         }
 
         // 6. Sync DASG

@@ -89,7 +89,7 @@ class DashboardController extends Controller
         $summary      = $this->realtimeService->getTodaySummary($active['id'], $lineId);
         $realtimeData = $this->realtimeService->calculateRealtime($activePattern, $summary);
 
-        $historyQuery = fn () => SensorHistory::where('line_id', $lineId)
+        $historyQuery = fn () => SensorHistory::query()->where('line_id', $lineId)
             ->when($active['id'], fn ($q) => $q->where('pattern_id', $active['id']));
 
         // 3. Trend scatter: shift terakhir yang ada data (sama dengan default CT Monitoring)
@@ -113,7 +113,7 @@ class DashboardController extends Controller
      */
     private function securityMatrix(int $lineId): array
     {
-        $countSops = fn (string $rank, int $level) => Sop::where('line_id', $lineId)
+        $countSops = fn (string $rank, int $level) => Sop::query()->where('line_id', $lineId)
             ->whereHas('riskAssessment', fn ($q) => $q->where('ra_security_rank', $rank)->where('ra_level', $level))
             ->count();
 
@@ -125,7 +125,7 @@ class DashboardController extends Controller
             }
         }
 
-        $matrix['E']['no_ra'] = Sop::where('line_id', $lineId)->whereDoesntHave('riskAssessment')->count();
+        $matrix['E']['no_ra'] = Sop::query()->where('line_id', $lineId)->whereDoesntHave('riskAssessment')->count();
 
         return $matrix;
     }

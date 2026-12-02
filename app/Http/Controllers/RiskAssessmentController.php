@@ -18,7 +18,7 @@ class RiskAssessmentController extends Controller
     {
         // 1. Query RA line ini
         $search = $request->input('search');
-        $query = RiskAssessment::where('line_id', session('selected_line_id'))->with('line');
+        $query = RiskAssessment::query()->where('line_id', session('selected_line_id'))->with('line');
 
         // 2. Filter search
         if ($search) {
@@ -30,7 +30,7 @@ class RiskAssessmentController extends Controller
 
         // 3. Terbaru dulu, 6 per halaman
         $riskAssessments = $query->orderBy('created_at', 'desc')->paginate(6);
-        $lines           = Line::orderBy('name')->get();
+        $lines           = Line::query()->orderBy('name')->get();
 
         return view('documents.risk-assesment.index', compact('riskAssessments', 'lines'));
     }
@@ -54,7 +54,7 @@ class RiskAssessmentController extends Controller
         $validated['link']    = $request->file('ra_file')->store('risk_assessments', 'public');
 
         // 3. Simpan
-        RiskAssessment::create($validated);
+        RiskAssessment::query()->create($validated);
 
         return redirect()->route('risk-assessments.index')->with('success', 'Risk Assessment document created successfully.');
     }

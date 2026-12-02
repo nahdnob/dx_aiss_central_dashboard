@@ -84,12 +84,12 @@ class ProductController extends Controller
             ->selectRaw('MAX(product_outs.time_out)');
 
         // 2. Summary urut time_in pertama terbaru, 10 per halaman (param page_products)
-        $products = ProductSummary::where('line_id', $lineId)
+        $products = ProductSummary::query()->where('line_id', $lineId)
             ->select('product_summaries.*')
             ->addSelect(['last_time_out' => $timeOutSub])
             ->with('firstProductIn:id,part_number,time_in')
             ->orderByDesc(
-                ProductIn::select('time_in')
+                ProductIn::query()->select('time_in')
                     ->whereColumn('product_ins.id', 'product_summaries.first_id')
             )
             ->orderByDesc('product_summaries.id')
@@ -98,9 +98,9 @@ class ProductController extends Controller
             ->withQueryString();
 
         // 3. Total qty & summary yang sedang berjalan (id terakhir)
-        $totalIn   = ProductSummary::where('line_id', $lineId)->sum('qty_in');
-        $totalOut  = ProductSummary::where('line_id', $lineId)->sum('qty_out');
-        $runningId = ProductSummary::where('line_id', $lineId)->max('id');
+        $totalIn   = ProductSummary::query()->where('line_id', $lineId)->sum('qty_in');
+        $totalOut  = ProductSummary::query()->where('line_id', $lineId)->sum('qty_out');
+        $runningId = ProductSummary::query()->where('line_id', $lineId)->max('id');
 
         return compact('products', 'totalIn', 'totalOut', 'runningId');
     }
@@ -114,7 +114,7 @@ class ProductController extends Controller
         $lineId = session('selected_line_id');
 
         // 10 per halaman (param page_parts)
-        $datas = ProductIn::where('line_id', $lineId)
+        $datas = ProductIn::query()->where('line_id', $lineId)
             ->select('id', 'product_out_id', 'part_id', 'part_number', 'time_in', 'quantity')
             ->with('productOut:id,tag_id,part_number,time_out')
             ->when($search, fn ($q) => $q->where('part_id', 'like', "%{$search}%"))

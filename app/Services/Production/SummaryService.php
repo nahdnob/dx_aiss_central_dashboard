@@ -17,13 +17,13 @@ class SummaryService
     public function updateSummary(ProductIn $in): void {
 
         // 1. Summary terakhir di line ini
-        $latest = ProductSummary::where('line_id', $in->line_id)
+        $latest = ProductSummary::query()->where('line_id', $in->line_id)
             ->orderByDesc('id')
             ->first();
 
         // 2. product_in lama (run sebelumnya, mis. baru di-FIFO) → hitung ulang qty summary-nya saja
         if ($latest && $in->id < $latest->first_id) {
-            $summary = ProductSummary::where('line_id', $in->line_id)
+            $summary = ProductSummary::query()->where('line_id', $in->line_id)
                 ->where('first_id', '<=', $in->id)
                 ->where('last_id', '>=', $in->id)
                 ->first();
@@ -56,7 +56,7 @@ class SummaryService
      */
     private function recalculateQty(ProductSummary $summary): void
     {
-        $sum = ProductIn::where('line_id', $summary->line_id)
+        $sum = ProductIn::query()->where('line_id', $summary->line_id)
             ->whereBetween('id', [$summary->first_id, $summary->last_id])
             ->selectRaw('
                 SUM(quantity) as qty_in,

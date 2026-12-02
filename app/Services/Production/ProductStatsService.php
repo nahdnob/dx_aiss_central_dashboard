@@ -16,18 +16,18 @@ class ProductStatsService
     public function get(?int $lineId): array
     {
         // 1. Part number terakhir: sub assy (in) & final assy (out)
-        $subAssyPartNumber = ProductIn::where('line_id', $lineId)
+        $subAssyPartNumber = ProductIn::query()->where('line_id', $lineId)
             ->latest('time_in')
             ->latest('id')
             ->value('part_number');
 
-        $finalAssyPartNumber = ProductOut::where('line_id', $lineId)
+        $finalAssyPartNumber = ProductOut::query()->where('line_id', $lineId)
             ->latest('time_out')
             ->latest('id')
             ->value('part_number');
 
         // 2. WIP (pcs) = sum quantity product_ins belum di-out (1 row ≈ 2 pcs)
-        $wip = (int) ProductIn::where('line_id', $lineId)
+        $wip = (int) ProductIn::query()->where('line_id', $lineId)
             ->whereNull('product_out_id')
             ->where('is_processed', 0)
             ->sum('quantity');

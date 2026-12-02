@@ -21,7 +21,7 @@ class LineController extends Controller
         ]);
 
         // 2. Simpan id & nama line ke session
-        $line = Line::findOrFail($request->line_id);
+        $line = Line::query()->findOrFail($request->line_id);
 
         session([
             'selected_line_id'   => $line->id,

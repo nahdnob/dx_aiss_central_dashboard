@@ -19,11 +19,11 @@ class PatternHistoryController extends Controller
         ]);
 
         // 2. Pattern aktif saat ini
-        $latestPattern = PatternHistory::where('line_id', $request->line_id)->latest()->first();
+        $latestPattern = PatternHistory::query()->where('line_id', $request->line_id)->latest()->first();
 
         // 3. Insert hanya jika pattern berubah
         if(!$latestPattern || $latestPattern->pattern_id != $request->pattern){
-            PatternHistory::create([
+            PatternHistory::query()->create([
                 'pattern_id' => $request->pattern,
                 'line_id'    => $request->line_id,
             ]);

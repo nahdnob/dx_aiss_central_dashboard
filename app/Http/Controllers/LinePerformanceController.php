@@ -17,7 +17,7 @@ class LinePerformanceController extends Controller
 	 */
 	public static function index() {
 
-		$linePerformances = LinePerformance::select('id', 'line_id', 'month', 'year', 'target', 'actual')
+		$linePerformances = LinePerformance::query()->select('id', 'line_id', 'month', 'year', 'target', 'actual')
 										   ->where('line_id', session('selected_line_id'))
 										   ->orderBy('year', 'desc')
 										   ->orderByRaw("FIELD(month,'January','February','March','April','May','June', 'July','August','September','October','November','December') DESC")
@@ -44,7 +44,7 @@ class LinePerformanceController extends Controller
 		$actualValue = str_replace(',', '.', $request->input('line-performance-actual'));
 
 		// 3. Simpan
-		LinePerformance::create([
+		LinePerformance::query()->create([
 			'month'         => $request->input('line-performance-month'),
 			'year'          => $request->input('line-performance-year'),
 			'target'        => $targetValue,
@@ -61,7 +61,7 @@ class LinePerformanceController extends Controller
 	 */
 	public function edit(string $id) {
 
-		$linep = LinePerformance::select('id', 'line_id', 'month', 'year', 'target', 'actual')->findOrFail($id);
+		$linep = LinePerformance::query()->select('id', 'line_id', 'month', 'year', 'target', 'actual')->findOrFail($id);
 
 		return response()->json($linep);
 	}
@@ -80,7 +80,7 @@ class LinePerformanceController extends Controller
 		]);
 
 		// 2. Data lama
-		$linep = LinePerformance::select('id', 'line_id', 'month', 'year', 'target', 'actual')->findOrFail($id);
+		$linep = LinePerformance::query()->select('id', 'line_id', 'month', 'year', 'target', 'actual')->findOrFail($id);
 
 		// 3. Normalisasi desimal koma → titik, lalu update
 		$targetValue = str_replace(',', '.', $request->input('target'));
@@ -102,7 +102,7 @@ class LinePerformanceController extends Controller
 	 */
 	public function destroy($id){
 
-		$linePerformance = LinePerformance::findOrFail($id);
+		$linePerformance = LinePerformance::query()->findOrFail($id);
 
     	$linePerformance->delete();
 

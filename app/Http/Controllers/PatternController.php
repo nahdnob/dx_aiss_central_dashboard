@@ -18,12 +18,12 @@ class PatternController extends Controller
     public function index()
     {
         // 1. Pattern + sensor, sensor line ini
-        $patterns = Pattern::where('line_id', session('selected_line_id'))
+        $patterns = Pattern::query()->where('line_id', session('selected_line_id'))
             ->when(request('search'), fn ($q, $search) => $q->where('name', 'like', "%{$search}%"))
             ->with('sensors:id,name')
             ->orderBy('name')
             ->get();
-        $sensors  = Sensor::where('line_id', session('selected_line_id'))->get();
+        $sensors  = Sensor::query()->where('line_id', session('selected_line_id'))->get();
 
         // 2. Render view
         return view('cycletimes.setting.index', [
@@ -111,7 +111,7 @@ class PatternController extends Controller
         ]);
 
         // 2. Simpan pattern
-        $pattern = Pattern::create([
+        $pattern = Pattern::query()->create([
             'name'       => $request->name,
             'cycle_time' => $request->cycle_time,
             'max_time'   => $request->max_time,
@@ -165,7 +165,7 @@ class PatternController extends Controller
     public function update(Request $request, string $id)
     {
         // 1. Pattern
-        $pattern = Pattern::findOrFail($id);
+        $pattern = Pattern::query()->findOrFail($id);
 
         // 2. Validasi (nama unik per line, kecuali dirinya)
         $request->validate([
@@ -235,7 +235,7 @@ class PatternController extends Controller
     public function destroy(string $id)
     {
         // 1. Pattern
-        $pattern = Pattern::findOrFail($id);
+        $pattern = Pattern::query()->findOrFail($id);
 
         // 2. Hapus pivot pattern_sensor
         $pattern->sensors()->detach();

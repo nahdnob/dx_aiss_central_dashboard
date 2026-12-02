@@ -25,7 +25,7 @@ class FilterService
         }
 
         // 2. Kosong → ambil dari data sensor terakhir pattern ini
-        $latest = SensorHistory::where('pattern_id', $patternId)
+        $latest = SensorHistory::query()->where('pattern_id', $patternId)
             ->latest('time')
             ->first();
 
@@ -81,7 +81,7 @@ class FilterService
      */
     public function workWindow($date, $shiftId): ?array
     {
-        $hours = WorkHour::where('shift_id', $shiftId)->orderBy('hour_number')->get(['time_start', 'time_end']);
+        $hours = WorkHour::query()->where('shift_id', $shiftId)->orderBy('hour_number')->get(['time_start', 'time_end']);
 
         if (!$date || $hours->isEmpty()) {
             return $this->window($date, $shiftId);
@@ -103,7 +103,7 @@ class FilterService
      */
     public function window($date, $shiftId): ?array
     {
-        $shift = Shift::find($shiftId);
+        $shift = Shift::query()->find($shiftId);
         if (!$shift || !$date) return null;
 
         $start = Carbon::parse("$date $shift->time_start");

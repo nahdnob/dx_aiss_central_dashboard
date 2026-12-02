@@ -45,7 +45,7 @@ class ProductOutService
 
             $count = 0;
 
-            foreach (Line::whereNotNull('kanban_path')->get() as $line) {
+            foreach (Line::query()->whereNotNull('kanban_path')->get() as $line) {
 
                 // 2. Cek akses folder jaringan, skip jika tidak bisa
                 $access = NetworkPath::check($line->kanban_path);
@@ -84,7 +84,7 @@ class ProductOutService
         $today    = now();
         $now      = $today->format('H:i:s');   // untuk log FILE_PATH_NULL
         $shift    = $this->shifts->current($today);
-        $lastData = ProductOut::where('line_id', $line->id)->orderByDesc('id')->first();
+        $lastData = ProductOut::query()->where('line_id', $line->id)->orderByDesc('id')->first();
 
         $folderDate = $shift['folder_date'] ?? $today->copy();
         $filePath   = ($shift && $shift['folder'])
@@ -269,7 +269,7 @@ class ProductOutService
         $dateTimeOut = $baseDate->format('Y-m-d') . ' ' . $parsed['timeOut'];
 
         // 3. Insert jika tag_id belum ada
-        $productOut = ProductOut::firstOrCreate(
+        $productOut = ProductOut::query()->firstOrCreate(
             [
                 'tag_id' => $parsed['tagId'],
             ],
@@ -346,7 +346,7 @@ class ProductOutService
      */
     private function retryUnallocated(Line $line): void
     {
-        ProductOut::where('line_id', $line->id)
+        ProductOut::query()->where('line_id', $line->id)
             ->whereNotExists(function ($q) {
                 $q->select(DB::raw(1))->from('product_ins')
                 ->whereColumn('product_ins.product_out_id', 'product_outs.id');

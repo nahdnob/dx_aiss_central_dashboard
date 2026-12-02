@@ -11,7 +11,7 @@ class SensorLimitService
 {
     public function get(int $patternId): array
     {
-        $pattern = Pattern::findOrFail($patternId);
+        $pattern = Pattern::query()->findOrFail($patternId);
 
         return [
             'ucl' => $pattern->max_time,

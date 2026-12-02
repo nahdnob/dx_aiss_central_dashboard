@@ -23,7 +23,7 @@ class MachineController extends Controller
         $search = $request->input('search');
 
         // 2. Query dasar: mesin line ini + jumlah SOP
-        $query = Machine::select('id', 'asset_no', 'asset_name', 'acquisition_date', 'line_id')
+        $query = Machine::query()->select('id', 'asset_no', 'asset_name', 'acquisition_date', 'line_id')
             ->withCount('sops as sops_count')
             ->where('line_id', session('selected_line_id'));
 
@@ -76,7 +76,7 @@ class MachineController extends Controller
         $validated['line_id'] = session('selected_line_id');
 
         // 4. Simpan
-        Machine::create($validated);
+        Machine::query()->create($validated);
 
         // 5. Redirect
         return redirect()->route('machines.index')->with('success', 'Machine added successfully.');
@@ -88,7 +88,7 @@ class MachineController extends Controller
     public function show($id)
     {
         // 1. Mesin by asset_no + SOP (risk assessment & DASG)
-        $machine = Machine::where('asset_no', $id)
+        $machine = Machine::query()->where('asset_no', $id)
             ->with(['sops.riskAssessment','sops.dasgs',])
             ->firstOrFail();
 
@@ -114,12 +114,12 @@ class MachineController extends Controller
     public function edit($id)
     {
         // 1. Mesin by asset_no + SOP terhubung
-        $machine = Machine::where('asset_no', $id)->with('sops')->firstOrFail();
+        $machine = Machine::query()->where('asset_no', $id)->with('sops')->firstOrFail();
 
         // 2. SOP yang belum terhubung (untuk dropdown attach)
         $linkedSopIds = $machine->sops->pluck('id')->toArray();
 
-        $availableSops = Sop::whereNotIn('id', $linkedSopIds)->orderBy('name')->get();
+        $availableSops = Sop::query()->whereNotIn('id', $linkedSopIds)->orderBy('name')->get();
 
         // 3. Render view
         return view('machines.edit', compact(
@@ -134,7 +134,7 @@ class MachineController extends Controller
     public function update(Request $request, $id)
     {
         // 1. Mesin by asset_no
-        $machine = Machine::where('asset_no', $id)->firstOrFail();
+        $machine = Machine::query()->where('asset_no', $id)->firstOrFail();
 
         // 2. Validasi
         $validated = $request->validate([
@@ -182,7 +182,7 @@ class MachineController extends Controller
     {
 
         // 1. Mesin by asset_no
-        $machine = Machine::where('asset_no', $id)->firstOrFail();
+        $machine = Machine::query()->where('asset_no', $id)->firstOrFail();
 
         // 2. Validasi sop_id
         $request->validate(['sop_id' => 'required|integer|exists:sops,id',]);
@@ -205,7 +205,7 @@ class MachineController extends Controller
     public function detachSop($id, $sopId)
     {
         // 1. Mesin by asset_no
-        $machine = Machine::where('asset_no', $id)->firstOrFail();
+        $machine = Machine::query()->where('asset_no', $id)->firstOrFail();
 
         // 2. Hapus baris pivot machine_sop
         $machine->sops()->detach($sopId);
@@ -220,7 +220,7 @@ class MachineController extends Controller
     public function destroy($id)
     {
         // 1. Mesin by asset_no
-        $machine = Machine::where('asset_no', $id)->firstOrFail();
+        $machine = Machine::query()->where('asset_no', $id)->firstOrFail();
 
         // 2. Hapus file gambar (disimpan di machines/images/)
         if (

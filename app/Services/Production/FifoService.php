@@ -25,7 +25,7 @@ class FifoService
             $usedRows = collect();
 
             // 1. Kandidat: product_ins belum terpakai, time_in <= time_out, urut terlama (lock row)
-            $productIns = ProductIn::where('part_number', $productOut->part_number)
+            $productIns = ProductIn::query()->where('part_number', $productOut->part_number)
                 ->whereNull('product_out_id')
                 ->where('line_id', $productOut->line_id)
                 ->where('is_processed', 0)

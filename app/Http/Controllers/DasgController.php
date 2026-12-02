@@ -18,7 +18,7 @@ class DasgController extends Controller
     {
         // 1. Query DASG line ini
         $search = $request->input('search');
-        $query  = Dasg::select('id', 'name', 'detail_standard', 'revision', 'link', 'line_id')
+        $query  = Dasg::query()->select('id', 'name', 'detail_standard', 'revision', 'link', 'line_id')
                       ->where('line_id', session('selected_line_id'))
                       ->with(['line' => function ($q) {
                           $q->select('id', 'name');
@@ -34,7 +34,7 @@ class DasgController extends Controller
 
         // 3. Terbaru dulu, 15 per halaman
         $dasgs = $query->orderBy('created_at', 'desc')->paginate(15);
-        $lines = Line::orderBy('name')->get();
+        $lines = Line::query()->orderBy('name')->get();
 
         return view('documents.dasg.index', compact('dasgs', 'lines'));
     }
@@ -58,7 +58,7 @@ class DasgController extends Controller
         $validated['link'] = $request->file('dasg_file')->store('dasgs', 'public');
 
         // 3. Simpan
-        Dasg::create($validated);
+        Dasg::query()->create($validated);
 
         return redirect()->route('dasgs.index')->with('success', 'DASg document created successfully.');
     }
