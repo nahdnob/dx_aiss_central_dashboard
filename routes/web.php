@@ -48,6 +48,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/risk-assessments', [RiskAssessmentController::class, 'index'])->name('risk-assessments.index');
 
             Route::get('/cycletimes/monitoring', [CycleTimeController::class, 'index'])->name('cycletimes.monitoring.index');
+            Route::get('/cycletimes/monitoring/live', [CycleTimeController::class, 'live'])->name('cycletimes.monitoring.live');
             Route::get('/cycletimes/monitoring/export-csv', [CycleTimeController::class, 'exportCsv'])->name('cycletimes.monitoring.export-csv');
             Route::get('/cycletimes/monitoring/export-pdf', [CycleTimeController::class, 'exportPdf'])->name('cycletimes.monitoring.export-pdf');
         });

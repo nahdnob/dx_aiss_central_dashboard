@@ -30,6 +30,20 @@ class CycleTimeMonitoringPageTest extends TestCase
             ->assertDontSee('Candlestick');
     }
 
+    public function test_live_endpoint_returns_all_live_slots(): void
+    {
+        $res = $this->leaderOnDataLine()
+            ->get(route('cycletimes.monitoring.live'))
+            ->assertOk()
+            ->assertJsonStructure(['mode', 'realtime', 'activity', 'trend']);
+
+        $this->assertStringContainsString('Real-time Performance Chart', $res->json('realtime'));
+        $this->assertStringContainsString('Recent Activity Log', $res->json('activity'));
+        $this->assertStringContainsString('Cycle Time Trend', $res->json('trend'));
+        // Partial tidak boleh berisi script inline yang tidak akan jalan setelah innerHTML
+        $this->assertStringNotContainsString('new CdnChart', $res->json('trend'));
+    }
+
     public function test_monitoring_page_renders_with_explicit_filter(): void
     {
         $this->leaderOnDataLine()

@@ -25,6 +25,8 @@ export function initAutoRefresh(root = document) {
 
                 el.querySelectorAll('[data-refresh-slot]').forEach((slot) => {
                     const html = parts[slot.dataset.refreshSlot];
+                    // Lewati slot yang sedang dipakai user (mis. dropdown/form sedang difokus)
+                    if (slot.contains(document.activeElement)) return;
                     if (typeof html === 'string') slot.innerHTML = html;
                 });
             } else {

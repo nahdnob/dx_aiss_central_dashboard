@@ -1,10 +1,5 @@
 @extends('layouts.dashboard')
 
-@push('head')
-    {{-- Reload tiap 60 detik untuk data live; ditunda selama ada modal terbuka / server belum sehat --}}
-    <x-utility.safe-reload :seconds="60" />
-@endpush
-
 @php
     $filterShift = $shifts->firstWhere('id', $filterShiftId);
     $target      = (float) ($filterPattern?->cycle_time ?? 0);
@@ -60,28 +55,37 @@
                     </div>
                 </div>
 
-                {{-- Mode: pilih pattern aktif + info SCL / LCL / UCL (sama dengan dashboard) --}}
-                @include('cycletimes.partials.mode-panel', ['class' => 'mb-6', 'patterns' => $patterns, 'activePattern' => $activePattern])
+                {{-- Satu request polling mengisi semua slot (lihat CycleTimeController::live) --}}
+                <x-utility.auto-refresh :url="route('cycletimes.monitoring.live')" :interval="15000" data-refresh-mode="slots">
+                    {{-- Mode: pilih pattern aktif + info SCL / LCL / UCL (sama dengan dashboard) --}}
+                    <div data-refresh-slot="mode" class="mb-6">
+                        @include('cycletimes.partials.mode-panel', ['patterns' => $patterns, 'activePattern' => $activePattern])
+                    </div>
 
-                <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
-                    @include('cycletimes.partials.realtime-chart', [
-                        'class'         => 'xl:col-span-2',
-                        'data'          => $realtimeData,
-                        'activePattern' => $activePattern,
-                    ])
-                    @include('cycletimes.partials.activity-log', [
-                        'class' => 'xl:col-span-1',
-                        'logs'  => $recentActivity['logs'],
-                        'total' => $recentActivity['total'],
-                    ])
-                </div>
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-6 mb-6">
+                        <div data-refresh-slot="realtime" class="xl:col-span-2">
+                            @include('cycletimes.partials.realtime-chart', [
+                                'data'          => $realtimeData,
+                                'activePattern' => $activePattern,
+                            ])
+                        </div>
+                        <div data-refresh-slot="activity" class="xl:col-span-1">
+                            @include('cycletimes.partials.activity-log', [
+                                'logs'  => $recentActivity['logs'],
+                                'total' => $recentActivity['total'],
+                            ])
+                        </div>
+                    </div>
 
-                @include('cycletimes.partials.trend-chart', [
-                    'chartId'  => 'liveTrendChart',
-                    'data'     => $liveScatterData,
-                    'pattern'  => $activePattern,
-                    'subtitle' => 'Each dot = 1 sensor reading in the current shift',
-                ])
+                    <div data-refresh-slot="trend">
+                        @include('cycletimes.partials.trend-chart', [
+                            'chartId'  => 'liveTrendChart',
+                            'data'     => $liveScatterData,
+                            'pattern'  => $activePattern,
+                            'subtitle' => 'Each dot = 1 sensor reading in the current shift',
+                        ])
+                    </div>
+                </x-utility.auto-refresh>
             </section>
 
             {{-- ============================================================ --}}
@@ -386,7 +390,7 @@
 
 @pushOnce('scripts', 'chartjs-cdn')
     <script src="{{ asset('vendor/chartjs/chart.umd.min.js') }}"></script>
-    <script src="{{ asset('vendor/chartjs/chart-defaults.js') }}"></script>
+    <script src="{{ asset('vendor/chartjs/chart-defaults.js') }}?v={{ filemtime(public_path('vendor/chartjs/chart-defaults.js')) }}"></script>
     <script src="{{ asset('vendor/chartjs/chartjs-plugin-annotation.min.js') }}"></script>
 @endPushOnce
 

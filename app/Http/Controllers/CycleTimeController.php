@@ -61,6 +61,42 @@ class CycleTimeController extends Controller
     }
 
     /**
+     * Bagian "Live Data" dalam satu request (auto-refresh mode "slots"):
+     * mode, bar chart realtime, activity log, dan trend shift berjalan.
+     */
+    public function live()
+    {
+        $lineId = session('selected_line_id');
+
+        $active        = $this->queryService->getActivePattern();
+        $activePattern = $active['data'];
+        $live          = $this->liveData($lineId, $active['id'], $activePattern);
+
+        return response()
+            ->json([
+                'mode' => view('cycletimes.partials.mode-panel', [
+                    'patterns'      => $this->queryService->getAllPatterns(),
+                    'activePattern' => $activePattern,
+                ])->render(),
+                'realtime' => view('cycletimes.partials.realtime-chart', [
+                    'data'          => $live['realtimeData'],
+                    'activePattern' => $activePattern,
+                ])->render(),
+                'activity' => view('cycletimes.partials.activity-log', [
+                    'logs'  => $live['recentActivity']['logs'],
+                    'total' => $live['recentActivity']['total'],
+                ])->render(),
+                'trend' => view('cycletimes.partials.trend-chart', [
+                    'chartId'  => 'liveTrendChart',
+                    'data'     => $live['liveScatterData'],
+                    'pattern'  => $activePattern,
+                    'subtitle' => 'Each dot = 1 sensor reading in the current shift',
+                ])->render(),
+            ])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /**
      * 2. Live: pattern aktif, shift terakhir yang ada data.
      */
     private function liveData($lineId, $activePatternId, ?Pattern $activePattern): array
