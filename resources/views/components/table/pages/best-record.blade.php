@@ -54,8 +54,6 @@
                     </x-table.action-hover>
                 </td>
             </tr>
-            {{-- Modal Edit --}}
-            <x-modal.pages.edit-best-record :item="$item" />
         @empty
             {{-- Table Empty --}}
             <x-table.empty :colspan="4" message="No best records found." />
@@ -65,4 +63,9 @@
             <x-pagination :paginator="$ncds" label="best-record" variant="numbered" />
         </x-slot:footer>
     </x-table>
+
+    {{-- ===== MODALS (di luar <table>, form di dalam tabel rusak saat parsing HTML) ===== --}}
+    @foreach ($ncds as $item)
+        <x-modal.pages.edit-best-record :item="$item" />
+    @endforeach
 </div>

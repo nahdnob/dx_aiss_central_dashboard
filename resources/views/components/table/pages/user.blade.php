@@ -73,8 +73,6 @@
                     </x-table.action-hover>
                 </td>
             </tr>
-            {{-- Modal Edit --}}
-            <x-modal.pages.edit-user :item="$item" />
         @empty
             {{-- Table Empty --}}
             <x-table.empty :colspan="6" message="Belum ada user terdaftar." />
@@ -84,4 +82,9 @@
             <x-pagination :paginator="$users" label="user" variant="numbered" />
         </x-slot:footer>
     </x-table>
+
+    {{-- ===== MODALS (di luar <table>, form di dalam tabel rusak saat parsing HTML) ===== --}}
+    @foreach ($users as $item)
+        <x-modal.pages.edit-user :item="$item" />
+    @endforeach
 </div>

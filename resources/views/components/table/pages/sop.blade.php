@@ -68,8 +68,6 @@
                     </x-table.action-hover>
                 </td>
             </tr>
-            {{-- Modal Edit --}}
-            <x-modal.pages.edit-sop :item="$item" :risk-assessments="$riskAssessments" :dasgs="$dasgs" />
         @empty
             {{-- Table Empty --}}
             <x-table.empty :colspan="7" message="No SOP documents yet." />
@@ -79,4 +77,9 @@
             <x-pagination :paginator="$sops" label="document" variant="numbered" />
         </x-slot:footer>
     </x-table>
+
+    {{-- ===== MODALS (di luar <table>, form di dalam tabel rusak saat parsing HTML) ===== --}}
+    @foreach ($sops as $item)
+        <x-modal.pages.edit-sop :item="$item" :risk-assessments="$riskAssessments" :dasgs="$dasgs" />
+    @endforeach
 </div>

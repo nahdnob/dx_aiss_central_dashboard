@@ -68,8 +68,6 @@
                     </x-table.action-hover>
                 </td>
             </tr>
-            {{-- Modal Edit --}}
-            <x-modal.pages.edit-risk-assessment :item="$item" :lines="$lines" />
         @empty
             {{-- Table Empty --}}
             <x-table.empty :colspan="7" message="No Risk Assessment documents yet." />
@@ -79,4 +77,9 @@
             <x-pagination :paginator="$riskAssessments" label="document" variant="numbered" />
         </x-slot:footer>
     </x-table>
+
+    {{-- ===== MODALS (di luar <table>, form di dalam tabel rusak saat parsing HTML) ===== --}}
+    @foreach ($riskAssessments as $item)
+        <x-modal.pages.edit-risk-assessment :item="$item" :lines="$lines" />
+    @endforeach
 </div>

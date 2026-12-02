@@ -23,14 +23,14 @@
      ]) }}>
 
     {{-- Panel: konsisten untuk semua modal --}}
-    <div class="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl">
+    <div class="flex overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-2xl">
 
         @if($accent)
-            {{-- Aksen merah ke biru muda, mengikuti ilustrasi di halaman login --}}
-            <div class="h-1.5 bg-gradient-to-r from-red-600 via-rose-400 to-sky-300"></div>
+            {{-- Aksen vertikal di kiri: merah → biru muda (mengikuti ilustrasi halaman login) --}}
+            <div class="w-1.5 shrink-0 bg-gradient-to-b from-red-600 via-rose-400 to-sky-300"></div>
         @endif
 
-        <div @class(['p-6' => $padded])>
+        <div @class(['min-w-0 flex-1', 'p-6' => $padded])>
             {{ $slot }}
         </div>
     </div>

@@ -63,8 +63,6 @@
                     </div>
                 </td>
             </tr>
-            {{-- Modal Edit --}}
-            <x-modal.pages.edit-line-performance :item="$item" />
         @empty
             {{-- Table Empty --}}
             <x-table.empty :colspan="4" message="No line performances found." />
@@ -74,4 +72,9 @@
             <x-pagination :paginator="$linePerformances" label="line-performances" variant="numbered" />
         </x-slot:footer>
     </x-table>
+
+    {{-- ===== MODALS (di luar <table>, form di dalam tabel rusak saat parsing HTML) ===== --}}
+    @foreach ($linePerformances as $item)
+        <x-modal.pages.edit-line-performance :item="$item" />
+    @endforeach
 </div>

@@ -8,7 +8,7 @@
 ])
 
 @if($variant === 'inline')
-    <div class="flex justify-end gap-2 border-t border-gray-200 pt-2">
+    <div class="mt-6 flex justify-end gap-2 border-t border-gray-200 pt-4">
         <button type="button" data-modal-close="{{ $modalId }}"
             class="rounded-full px-5 py-2 text-sm font-medium text-gray-500 transition-colors hover:bg-gray-100 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-gray-300">
             {{ $cancelLabel }}
