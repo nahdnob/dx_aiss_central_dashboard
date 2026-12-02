@@ -1,7 +1,7 @@
 @extends('layouts.system-manager')
 
 @push('head')
-    <meta http-equiv="refresh" content="60">
+    <x-safe-reload :seconds="60" />
 @endpush
 
 @section('content')

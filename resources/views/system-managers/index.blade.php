@@ -2,7 +2,7 @@
 
 @push('head')
     {{-- Reload penuh tiap 60 detik agar chart cycle time ikut ter-update --}}
-    <meta http-equiv="refresh" content="60">
+    <x-safe-reload :seconds="60" />
 @endpush
 
 @section('content')
