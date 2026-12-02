@@ -69,5 +69,10 @@
                 title="Data dengan durasi di bawah nilai ini dianggap sampah dan tidak ditampilkan" />
         </div>
         <p class="mt-2 text-xs text-gray-500">Except Time: data dengan durasi di bawah nilai ini tidak ditampilkan di chart (maksimal sama dengan Min / LCL).</p>
+
+        {{-- Saran LCL/UCL berbasis data; hanya untuk pattern yang sudah ada (punya histori) --}}
+        @if ($pattern)
+            <x-form.limit-suggest :pattern="$pattern" :prefix="$prefix" />
+        @endif
     </div>
 </div>

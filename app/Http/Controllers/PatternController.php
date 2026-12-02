@@ -7,6 +7,7 @@ use Illuminate\Validation\Rule;
 use App\Models\Pattern;
 use App\Models\Sensor;
 use App\Services\Activity\ActivityLogger;
+use App\Services\CycleTime\LimitSuggestionService;
 
 /**
  * Setting pattern (mode) cycle time per line + mapping sensor (pattern_sensor: pos, cycle).
@@ -159,6 +160,22 @@ class PatternController extends Controller
         }
 
         return abort(404);
+    }
+
+    /**
+     * Saran LCL/UCL dari data historis (I-MR). Hanya membaca; tidak menyimpan apa pun.
+     */
+    public function suggestLimits(Request $request, string $id, LimitSuggestionService $service)
+    {
+        $pattern = Pattern::query()->with('sensors')
+            ->where('line_id', session('selected_line_id'))
+            ->findOrFail($id);
+
+        $validated = $request->validate([
+            'days' => 'nullable|integer|in:7,14,30,60,90',
+        ]);
+
+        return response()->json($service->suggest($pattern, (int) ($validated['days'] ?? 14)));
     }
 
     /**

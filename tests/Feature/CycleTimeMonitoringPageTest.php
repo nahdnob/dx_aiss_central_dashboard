@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Line;
 use App\Models\SensorHistory;
 use App\Models\User;
+use App\Services\CycleTime\FilterService;
 use Tests\TestCase;
 
 class CycleTimeMonitoringPageTest extends TestCase
@@ -45,10 +46,13 @@ class CycleTimeMonitoringPageTest extends TestCase
             $this->markTestSkipped('Tidak ada data cycle time.');
         }
 
+        // Tanggal & shift dari data terakhir, dengan logika yang sama seperti halaman (data bisa di shift malam)
+        [$date, $shiftId] = app(FilterService::class)->resolve($latest->pattern_id, null, null);
+
         $this->leaderOnDataLine()
             ->get(route('cycletimes.monitoring.index', [
-                'date'       => \Carbon\Carbon::parse($latest->time)->toDateString(),
-                'shift_id'   => 1,
+                'date'       => $date,
+                'shift_id'   => $shiftId,
                 'pattern_id' => $latest->pattern_id,
             ]))
             ->assertOk()
