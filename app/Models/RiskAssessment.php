@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class RiskAssessment extends Model
 {
+    use \App\Models\Concerns\LogsActivity;   // activity log create / update / delete
+
     use HasFactory;
 
     protected $fillable = [

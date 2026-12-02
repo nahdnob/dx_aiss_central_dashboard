@@ -61,7 +61,7 @@ class DashboardController extends Controller
             'selectedLineId'   => $lineId,
             'best_record'      => $bestRecord,
             'linePerformances' => $linePerformances,
-            'marqueeText'      => $this->marqueeTextService->get(),
+            'marqueeText'      => $this->marqueeTextService->get($lineId),
             ...$lineData,
         ]);
     }

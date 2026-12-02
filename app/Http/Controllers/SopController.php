@@ -6,6 +6,7 @@ use App\Models\Dasg;
 use App\Models\Line;
 use App\Models\RiskAssessment;
 use App\Models\Sop;
+use App\Services\Activity\ActivityLogger;
 
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\Request;
@@ -111,9 +112,15 @@ class SopController extends Controller
             RiskAssessment::query()->where('id', $request->ra_id)->update(['sop_id' => $sop->id]);
         }
 
-        // 6. Sync DASG
+        // 6. Sync DASG (+ activity log jika berubah)
         $dasgIds = $request->input('dasg_ids', []);
+        $before  = $sop->dasgs()->orderBy('name')->pluck('name')->implode(', ');
         $sop->dasgs()->sync($dasgIds);
+        $after   = $sop->dasgs()->orderBy('name')->pluck('name')->implode(', ');
+
+        if ($after !== $before) {
+            ActivityLogger::log('updated', $sop, ['dasgs' => [$before ?: null, $after ?: null]]);
+        }
 
         return redirect()->route('sops.index')->with('success', 'SOP document updated successfully.');
     }

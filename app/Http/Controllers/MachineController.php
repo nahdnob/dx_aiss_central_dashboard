@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Machine;
 use App\Models\Sop;
+use App\Services\Activity\ActivityLogger;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -189,10 +190,11 @@ class MachineController extends Controller
 
         $sopId = $request->input('sop_id');
 
-        // 3. Attach jika belum terhubung (cegah pivot dobel)
+        // 3. Attach jika belum terhubung (cegah pivot dobel) + activity log
         if (!$machine->sops()->where('sop_id', $sopId)->exists()) {
 
             $machine->sops()->attach($sopId);
+            ActivityLogger::log('updated', $machine, ['sop' => [null, Sop::query()->whereKey($sopId)->value('name')]]);
         }
 
         // 4. Redirect
@@ -207,8 +209,10 @@ class MachineController extends Controller
         // 1. Mesin by asset_no
         $machine = Machine::query()->where('asset_no', $id)->firstOrFail();
 
-        // 2. Hapus baris pivot machine_sop
-        $machine->sops()->detach($sopId);
+        // 2. Hapus baris pivot machine_sop + activity log
+        if ($machine->sops()->detach($sopId)) {
+            ActivityLogger::log('updated', $machine, ['sop' => [Sop::query()->whereKey($sopId)->value('name'), null]]);
+        }
 
         // 3. Redirect
         return redirect()->route('machines.edit', $id)->with('success', 'SOP unlinked from machine.');

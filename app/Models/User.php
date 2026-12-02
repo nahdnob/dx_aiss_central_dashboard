@@ -9,6 +9,8 @@ use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
+    use \App\Models\Concerns\LogsActivity;   // activity log create / update / delete
+
     use HasFactory, Notifiable;
 
     /**
@@ -46,5 +48,11 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    /** Label di activity log */
+    public function activityLabel(): string
+    {
+        return "{$this->name} ({$this->npk})";
     }
 }

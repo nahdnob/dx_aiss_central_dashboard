@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BestRecordController;
 use App\Http\Controllers\CycleTimeController;
@@ -26,7 +27,6 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::post('/select-line', [LineController::class, 'select'])->name('line-selector.select');
 Route::get('/machines/{id}', [MachineController::class, 'show'])->name('machines.show');
 Route::get('/fetch-products-table', [DashboardController::class, 'fetchProductsTable'])->name('products.fetchTable');
-Route::post('/marqueeText/update', [MarqueeTextController::class, 'update'])->name('marqueeText.update');
 
 // Kartu statistik produksi di Home (read-only, ikut auto-refresh untuk tamu juga).
 Route::get('/products/stats', [ProductController::class, 'stats'])
@@ -60,6 +60,8 @@ Route::middleware('auth')->group(function () {
         Route::middleware('line.selected')->group(function () {
             Route::resource('best-records', BestRecordController::class);
             Route::resource('line-performance', LinePerformanceController::class);
+            Route::get('/marquee-texts', [MarqueeTextController::class, 'index'])->name('marquee-texts.index');
+            Route::put('/marquee-texts', [MarqueeTextController::class, 'update'])->name('marquee-texts.update');
             Route::get('/products/summary', [ProductController::class, 'summary'])->name('products.summary');
             Route::get('/products/log', [ProductController::class, 'log'])->name('products.log');
             Route::resource('products', ProductController::class);
@@ -85,5 +87,6 @@ Route::middleware('auth')->group(function () {
     // User management is exclusive to admins.
     Route::middleware('role:admin')->group(function () {
         Route::resource('users', UserController::class)->only(['index', 'store', 'update', 'destroy']);
+        Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
     });
 });

@@ -6,6 +6,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use App\Models\Pattern;
 use App\Models\Sensor;
+use App\Services\Activity\ActivityLogger;
 
 /**
  * Setting pattern (mode) cycle time per line + mapping sensor (pattern_sensor: pos, cycle).
@@ -132,6 +133,7 @@ class PatternController extends Controller
             }
         }
         $pattern->sensors()->sync($syncData);
+        $this->logSensorMapping($pattern, '');
 
         // 4. Redirect
         return redirect()->route('cycletimes.setting.index')->with('success', 'Mode berhasil ditambahkan.');
@@ -223,7 +225,9 @@ class PatternController extends Controller
                 ];
             }
         }
+        $before = $this->sensorMapping($pattern);
         $pattern->sensors()->sync($syncData);
+        $this->logSensorMapping($pattern, $before);
 
         // 5. Redirect
         return redirect()->route('cycletimes.setting.index')->with('success', 'Mode berhasil diperbarui.');
@@ -245,6 +249,29 @@ class PatternController extends Controller
 
         // 4. Redirect
         return redirect()->route('cycletimes.setting.index')->with('success', 'Pattern berhasil dihapus.');
+    }
+
+    /**
+     * Mapping sensor sebagai teks, mis. "POS 1: S01 (x2), POS 2: S02 (x1)".
+     */
+    private function sensorMapping(Pattern $pattern): string
+    {
+        return $pattern->sensors()->get()
+            ->sortBy(fn ($s) => (int) $s->pivot->pos)
+            ->map(fn ($s) => "POS {$s->pivot->pos}: {$s->name} (x{$s->pivot->cycle})")
+            ->implode(', ');
+    }
+
+    /**
+     * Activity log jika mapping sensor berubah (pivot tidak memicu event model).
+     */
+    private function logSensorMapping(Pattern $pattern, string $before): void
+    {
+        $after = $this->sensorMapping($pattern);
+
+        if ($after !== $before) {
+            ActivityLogger::log('updated', $pattern, ['sensors' => [$before ?: null, $after ?: null]]);
+        }
     }
 
     /**
