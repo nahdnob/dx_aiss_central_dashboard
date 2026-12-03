@@ -28,10 +28,9 @@ class CompletingDataService
      */
     public function run(): void
     {
-        // 1. Waktu & tanggal produksi
+        // 1. Waktu sekarang
         $now  = now();
         $time = $now->format('H:i:s');
-        $date = production_date($now);
 
         // 2. Shift & jam kerja aktif, di luar jam kerja → skip
         $shift    = $this->context->currentShift($time);
@@ -42,19 +41,21 @@ class CompletingDataService
             return;
         }
 
-        // 3. Batas jam shift (awal jam ke-1 s/d akhir jam terakhir)
-        $hour = $this->context->shiftBoundary($shift);
+        // 3. Rentang jam shift (awal jam ke-1 s/d akhir jam terakhir; shift malam melewati tengah malam)
+        $window = $this->context->shiftWindow($shift, $now);
 
         // 4. Proses per line
         foreach (Line::all() as $line) {
-            $this->processLine($line->id, $date, $hour, $workHour);
+            $this->processLine($line->id, $window, $workHour);
         }
     }
 
     /**
      * Hitung duration untuk semua sensor di pattern aktif line ini.
+     *
+     * @param  array{0: Carbon, 1: Carbon}  $window  rentang jam shift berjalan
      */
-    private function processLine(int $lineId, string $date, array $hour, int $workHour): void
+    private function processLine(int $lineId, array $window, int $workHour): void
     {
         // 1. Pattern aktif + UCL / LCL
         $patternId = $this->context->currentPattern($lineId);
@@ -71,12 +72,7 @@ class CompletingDataService
         foreach ($sensors as $sensor) {
 
             // 2. Summary jam ini (untuk relasi sensor_summary_id)
-            $summaryId = SensorSummary::query()->whereBetween(
-                    'created_at',
-                    [$date.' '.$hour['first_start'], $date.' '.$hour['last_end']],
-                    'and',
-                    false
-                )
+            $summaryId = SensorSummary::query()->whereBetween('created_at', $window)
                 ->where([
                     'work_hour_id' => $workHour,
                     'pattern_id'   => $patternId,
@@ -88,10 +84,7 @@ class CompletingDataService
             // 3. Pembacaan sensor dalam shift ini, urut waktu
             $histories = SensorHistory::query()->where('sensor_id', '=', $sensor->id, 'and')
                                       ->where('line_id', $lineId)
-                                      ->whereBetween('time', [
-                                          $date.' '.$hour['first_start'],
-                                          $date.' '.$hour['last_end'],
-                                      ], 'and', false)
+                                      ->whereBetween('time', $window)
                                       ->orderBy('time', 'asc')
                                       ->get();
 
