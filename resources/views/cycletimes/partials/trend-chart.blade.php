@@ -55,7 +55,7 @@
             <div class="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-gray-500 tabular-nums" data-trend-stats></div>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-bold uppercase tracking-wider text-gray-500">
                 <span class="flex items-center gap-1.5" title="Values above the chart scale, drawn at the top edge"><span class="w-0 h-0 border-x-[5px] border-x-transparent border-b-[8px] border-b-gray-400 inline-block"></span> Off-scale</span>
-                <span class="flex items-center gap-1.5"><span class="w-6 border-t-[3px] border-sky-500 inline-block"></span> MA</span>
+                <span class="flex items-center gap-1.5"><span class="w-6 border-t-2 border-sky-500 inline-block"></span> MA</span>
                 <span class="flex items-center gap-1.5"><span class="w-6 border-t-2 border-dashed border-emerald-600 inline-block"></span> Target</span>
                 <span class="flex items-center gap-1.5"><span class="w-6 border-t-2 border-red-500 inline-block"></span> UCL / LCL</span>
             </div>

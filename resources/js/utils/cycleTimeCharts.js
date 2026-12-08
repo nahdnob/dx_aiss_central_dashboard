@@ -204,7 +204,8 @@ function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl 
             sets.push({
                 type: 'line', label: `MA ${maSize}`,
                 data: ma.map((y, i) => ({ x: i, y })).filter(p => p.y !== null),
-                borderColor: COLOR.ma, borderWidth: 2.5, pointRadius: 0, pointHoverRadius: 0,
+                // Makin banyak data, makin tipis garis agar scatter di bawahnya tetap terbaca
+                borderColor: COLOR.ma, borderWidth: rows.length > 500 ? 1 : rows.length > 150 ? 1.25 : 1.5, pointRadius: 0, pointHoverRadius: 0,
                 tension: 0.25, fill: false, order: 0,
             });
         }
