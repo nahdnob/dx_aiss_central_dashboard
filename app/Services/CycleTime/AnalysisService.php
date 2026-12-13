@@ -11,14 +11,20 @@ use App\Models\SensorHistory;
  */
 class AnalysisService
 {
-    public function __construct(private FilterService $filterService) {}
+    /**
+     * Dependency injection
+     */
+    public function __construct(private FilterService $filterService) {}    // time window jam kerja
 
+    /**
+     * Entry point: hasil analisis 1 shift untuk line & pattern terpilih.
+     */
     public function get(?int $lineId, ?Pattern $pattern, $date, $shiftId): array
     {
-        // 1. Time window = jam kerja shift (work_hours), dipakai untuk qty & CT agar setara
+        // 1. Time window jam kerja (sama untuk qty & CT)
         $window = $this->filterService->workWindow($date, $shiftId);
 
-        if (!$window || !$pattern) {
+        if (!$window || !$pattern) {      // tanpa window / pattern → hasil kosong
             return $this->empty();
         }
 
@@ -28,7 +34,7 @@ class AnalysisService
         $maxTime   = (float) $pattern->max_time;          // UCL
         $minTime   = (float) $pattern->min_time;          // LCL
 
-        // 3. Agregat sensor_histories per sensor (di atas except_time)
+        // 3. Agregat history per sensor (hanya di atas except_time)
         $perSensor = SensorHistory::query()
             ->where('line_id', $lineId)
             ->where('pattern_id', $pattern->id)
@@ -48,7 +54,7 @@ class AnalysisService
             ->get()
             ->keyBy('sensor_id');
 
-        // 4. Statistik per POS (urut POS, termasuk POS tanpa data)
+        // 4. Statistik per POS (sort by POS, termasuk POS tanpa data)
         $positions = $pattern->sensors
             ->sortBy(fn ($s) => (int) $s->pivot->pos)
             ->map(function ($sensor) use ($perSensor, $posLabels, $pattern) {
@@ -56,7 +62,7 @@ class AnalysisService
                 $total  = (int) ($row->total ?? 0);
                 $normal = (int) ($row->normal ?? 0);
                 $avg    = $row?->avg !== null ? (float) $row->avg : null;
-                $cycle  = max((int) $sensor->pivot->cycle, 1); // pcs per pembacaan
+                $cycle  = max((int) $sensor->pivot->cycle, 1); // pcs per record
 
                 return [
                     'label'      => $posLabels[$sensor->id] ?? $sensor->name,
@@ -73,15 +79,15 @@ class AnalysisService
                     'min'        => $row?->min !== null ? round((float) $row->min, 2) : null,
                     'max'        => $row?->max !== null ? round((float) $row->max, 2) : null,
                     'std'        => $row?->std !== null ? round((float) $row->std, 2) : null,
-                    // CV (std / avg): makin kecil makin stabil
+                    // CV = std / avg (makin kecil makin stabil)
                     'cv'         => $avg && $row?->std !== null ? round($row->std / $avg * 100, 1) : null,
-                    // Avg vs standar CT (> 100% = lebih lambat)
+                    // Avg vs standard CT (> 100% = lebih lambat)
                     'vs_target'  => $avg && $pattern->cycle_time > 0 ? round($avg / $pattern->cycle_time * 100, 1) : null,
                 ];
             })
             ->values();
 
-        // 5. Total pembacaan normal / abnormal
+        // 5. Total record normal / abnormal
         $readings = $positions->sum('total');
         $normal   = $positions->sum('normal');
         $abnormal = $readings - $normal;
@@ -89,7 +95,7 @@ class AnalysisService
         // 6. Bottleneck = POS dengan avg tertinggi
         $bottleneck = $positions->filter(fn ($p) => $p['avg'] !== null)->sortByDesc('avg')->first();
 
-        // 7. Qty produksi (product_ins, pcs) di time window yang sama
+        // 7. Qty produksi (product_ins) di time window yang sama
         $productIn = ProductIn::query()
             ->where('line_id', $lineId)
             ->whereBetween('time_in', $window)
@@ -98,11 +104,11 @@ class AnalysisService
 
         $qty = (int) $productIn->qty;
 
-        // 8. Pcs terbaca CT = median pcs antar-POS (tahan 1 sensor bermasalah)
+        // 8. Pcs terbaca = median pcs antar POS (tahan 1 sensor error)
         $pcsPerPos = $positions->pluck('pcs')->filter()->values();
         $ctPcs     = $pcsPerPos->isNotEmpty() ? (int) round($pcsPerPos->median()) : 0;
 
-        // 9. Coverage per POS = pcs terbaca / qty (100% = sama)
+        // 9. Coverage per POS = pcs terbaca / qty (100% = match)
         $positions = $positions->map(fn ($p) => $p + [
             'coverage' => $qty > 0 ? round($p['pcs'] / $qty * 100, 1) : null,
         ]);
@@ -130,7 +136,7 @@ class AnalysisService
     }
 
     /**
-     * Hasil kosong (tidak ada pattern / time window).
+     * Hasil default saat pattern / time window tidak ada.
      */
     private function empty(): array
     {

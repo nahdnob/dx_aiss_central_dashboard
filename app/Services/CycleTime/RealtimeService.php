@@ -7,12 +7,12 @@ use App\Models\SensorSummary;
 use Carbon\Carbon;
 
 /**
- * Data live cycle time (hari ini).
+ * Data mode LIVE cycle time (hari ini).
  */
 class RealtimeService
 {
     /**
-     * sensor_summaries hari ini, order by jam lalu sensor.
+     * sensor_summaries hari ini, order by jam kerja → sensor.
      */
     public function getTodaySummary($patternId, $lineId = null)
     {
@@ -26,15 +26,15 @@ class RealtimeService
     }
 
     /**
-     * Avg CT per POS dari summary hari ini (nilai null / 0 diabaikan).
+     * Avg CT per POS dari summary hari ini (abaikan null / 0).
      */
     public function calculateRealtime($pattern, $summary)
     {
-        if (!$pattern) return [];
+        if (!$pattern) return [];         // tanpa pattern → kosong
 
         return $pattern->sensors->map(function ($sensor) use ($summary) {
 
-            // Avg valid milik sensor ini
+            // Avg valid sensor ini
             $valid = $summary->where('sensor_id', $sensor->id)
                 ->pluck('average')
                 ->filter(fn($v) => !is_null($v) && $v > 0);
@@ -51,15 +51,15 @@ class RealtimeService
     }
 
     /**
-     * Log sensor terbaru + total entri hari produksi berjalan (shift 1 + 2).
+     * Log history terbaru & total record hari produksi berjalan (shift 1 + 2).
      */
     public function getRecentActivity($pattern, $lineId, int $limit = 5): array
     {
-        // 1. Hari produksi: 07:30 s/d 07:30 besok
+        // 1. Rentang hari produksi: 07:30 s/d 07:30 besok
         $start = Carbon::parse(production_date(now()) . ' 07:30:00');
         $end   = $start->copy()->addDay();
 
-        // 2. Query dasar (di atas except_time)
+        // 2. Base query (hanya record di atas except_time)
         $query = SensorHistory::query()->where('line_id', $lineId)
             ->when($pattern, fn ($q) => $q->where('pattern_id', $pattern->id))
             ->whereBetween('time', [$start, $end])
@@ -67,7 +67,7 @@ class RealtimeService
 
         $posLabels = $pattern?->posLabels() ?? [];
 
-        // 3. N log terbaru + label POS
+        // 3. $limit log terbaru & label POS
         $logs = (clone $query)
             ->with('sensor:id,name')
             ->latest('time')

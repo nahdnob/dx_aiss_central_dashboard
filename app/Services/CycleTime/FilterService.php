@@ -8,23 +8,26 @@ use App\Models\WorkHour;
 use Carbon\Carbon;
 
 /**
- * Filter tanggal & shift, serta time window shift.
+ * Resolve filter tanggal & shift, serta time window shift / jam kerja.
+ *
+ * Catatan:
+ *  - Shift malam (lewat 00:00) didukung.
  */
 class FilterService
 {
     /**
-     * Tentukan tanggal & shift. Return: [date, shiftId, semua shift]
+     * Resolve tanggal & shift. Return: [date, shiftId, semua shift]
      */
     public function resolve($patternId, $filterDate, $filterShiftId)
     {
         $shifts = Shift::all();
 
-        // 1. Filter diisi user → pakai langsung
+        // 1. Filter dari user → pakai langsung
         if ($filterDate && $filterShiftId) {
             return [$filterDate, $filterShiftId, $shifts];
         }
 
-        // 2. Kosong → ambil dari data sensor terakhir pattern ini
+        // 2. Filter kosong → ikuti history terbaru pattern ini
         $latest = SensorHistory::query()->where('pattern_id', $patternId)
             ->latest('time')
             ->first();
@@ -41,7 +44,7 @@ class FilterService
             }
         }
 
-        // 3. Tidak ada data → hari ini, shift pertama
+        // 3. Tanpa history → hari ini, shift pertama
         return [
             Carbon::today()->format('Y-m-d'),
             $shifts->first()?->id,
@@ -50,34 +53,34 @@ class FilterService
     }
 
     /**
-     * Cek jam masuk rentang shift (support shift lewat tengah malam).
+     * Cek $time masuk rentang shift.
      */
     private function isInShift($time, $shift)
     {
         $start = $shift->time_start;
         $end   = $shift->time_end;
 
-        if ($start <= $end) {
+        if ($start <= $end) {             // normal: start ≤ t ≤ end
             return $time >= $start && $time <= $end;
         }
 
-        return $time >= $start || $time <= $end;
+        return $time >= $start || $time <= $end;   // lewat 00:00
     }
 
     /**
-     * Tambahkan whereBetween time window shift ke query.
+     * Filter query dengan time window shift (whereBetween).
      */
     public function apply($query, $date, $shiftId, $column = 'time')
     {
         $window = $this->window($date, $shiftId);
-        if (!$window) return $query;
+        if (!$window) return $query;      // window tidak valid → tanpa filter
 
         return $query->whereBetween($column, $window);
     }
 
     /**
-     * Time window jam kerja [start, end]: awal jam ke-1 s/d akhir jam terakhir (work_hours).
-     * Fallback ke window shift jika belum ada work_hours.
+     * Time window jam kerja [start, end]: start jam ke-1 s/d end jam terakhir.
+     * Fallback ke window() jika work_hours kosong.
      */
     public function workWindow($date, $shiftId): ?array
     {
@@ -90,7 +93,7 @@ class FilterService
         $start = Carbon::parse("$date {$hours->first()->time_start}");
         $end   = Carbon::parse("$date {$hours->last()->time_end}");
 
-        // Shift malam: jam terakhir jatuh di hari berikutnya
+        // Lewat 00:00 → end = besok
         if ($end->lessThanOrEqualTo($start)) {
             $end->addDay();
         }
@@ -99,7 +102,7 @@ class FilterService
     }
 
     /**
-     * Time window shift [start, end] pada tanggal tertentu (shift malam lewat tengah malam).
+     * Time window shift [start, end] pada $date (dari tabel shifts).
      */
     public function window($date, $shiftId): ?array
     {
@@ -109,7 +112,7 @@ class FilterService
         $start = Carbon::parse("$date $shift->time_start");
         $end   = Carbon::parse("$date $shift->time_end");
 
-        if ($end->lessThan($start)) {
+        if ($end->lessThan($start)) {     // lewat 00:00 → end = besok
             $end->addDay();
         }
 

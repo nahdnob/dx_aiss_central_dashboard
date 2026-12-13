@@ -8,7 +8,8 @@ use Illuminate\Support\Facades\Log;
 use App\Services\Sensor\SensorSummaryService;
 
 /**
- * Update sensor_summaries (avg / max / min) jam kerja berjalan. Jadwal: tiap menit.
+ * Command sensor:summary-data → jalankan SensorSummaryService.
+ * Update avg / max / min sensor_summaries. Jadwal: tiap menit.
  */
 class SummarySensorData extends Command
 {
@@ -28,7 +29,7 @@ class SummarySensorData extends Command
 
         try {
 
-            // 1. Jalankan summary
+            // 1. Run service
             $this->service->run();
 
             $this->info('Sensor data summarized successfully.');
@@ -38,7 +39,7 @@ class SummarySensorData extends Command
 
         } catch (\Throwable $e) {
 
-            // 2. Error → log + trace
+            // 2. Error → log & trace
             Log::error('[COMMAND][SENSOR][FAILED]', [
                 'message' => $e->getMessage(),
                 'file'    => $e->getFile(),
