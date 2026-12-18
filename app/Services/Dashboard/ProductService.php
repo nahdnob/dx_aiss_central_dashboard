@@ -18,13 +18,13 @@ use function Symfony\Component\Clock\now;
 class ProductService
 {
     /**
-     * Data tabel WIP. READ ONLY (tidak write ke product_ins) → tidak deadlock dengan sync.
+     * Data tabel WIP 1 line. READ ONLY (tidak write ke product_ins) → tidak deadlock dengan sync.
      * WIP selesai ditutup oleh closeFinishedProducts() dari command sync.
      */
-    public function get(){
-
-        // 1. product_ins yang masih open
-        $products = $this->openProducts();
+    public function get(int $lineId): array
+    {
+        // 1. product_ins line ini yang masih open
+        $products = $this->openProducts($lineId);
 
         if (empty($products)) {
             return [];
@@ -69,12 +69,12 @@ class ProductService
     }
 
     /**
-     * product_ins open (belum out & belum processed), terbaru dulu. $lineId null = semua line.
+     * product_ins open line ini (belum out & belum processed), terbaru dulu.
      */
-    private function openProducts(?int $lineId = null): array
+    private function openProducts(int $lineId): array
     {
         return ProductIn::query()->select('part_id', 'part_number', 'time_in', 'quantity', 'created_at')
-            ->when($lineId !== null, fn ($q) => $q->where('line_id', $lineId))
+            ->where('line_id', $lineId)
             ->whereNull('product_out_id')
             ->where('is_processed', 0)
             ->orderBy('time_in', 'desc')
