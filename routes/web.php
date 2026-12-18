@@ -75,6 +75,8 @@ Route::middleware('auth')->group(function () {
 
             Route::post('/cycletimes/setting/upload-map', [PatternController::class, 'uploadMap'])
                 ->name('cycletimes.setting.upload-map');
+            Route::get('/cycletimes/setting/{setting}/suggest-limits', [PatternController::class, 'suggestLimits'])
+                ->name('cycletimes.setting.suggest-limits');
             Route::resource('cycletimes/setting', PatternController::class)->names([
                 'index' => 'cycletimes.setting.index',
                 'store' => 'cycletimes.setting.store',
