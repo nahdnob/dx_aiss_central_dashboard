@@ -16,25 +16,29 @@ use Illuminate\Support\Facades\Log;
 class ProductInService
 {
 
+    /** Batas waktu kalibrasi run ini (microtime), null = tanpa batas */
+    private ?float $deadline = null;
+
     public function __construct(
         protected SummaryService $summaryService,   // update product_summaries
         protected ShiftResolver $shifts             // shift & folder aktif
     ) {}
 
     /**
-     * Sync semua line yang punya pokayoke_path.
+     * Line yang punya pokayoke_path. Command sync tiap line di dalam ProductWriteLock line tsb.
      */
-    public function sync(): void {
-
-        foreach (Line::query()->whereNotNull('pokayoke_path')->get() as $line) {
-            $this->syncLine($line);
-        }
+    public function lines()
+    {
+        return Line::query()->whereNotNull('pokayoke_path')->get();
     }
 
     /**
      * Sync 1 line: initial load / kalibrasi (ganti hari) / lanjut dari part_id terakhir.
+     * 1 run dibatasi CALIBRATION_BUDGET detik, sisanya lanjut di run berikutnya.
      */
-    private function syncLine(Line $line): void {
+    public function syncLine(Line $line): void {
+
+        $this->deadline = microtime(true) + ProductWriteLock::CALIBRATION_BUDGET;
 
         // 1. Cek akses folder jaringan
         $access = NetworkPath::check($line->pokayoke_path);
@@ -66,7 +70,7 @@ class ProductInService
             }
 
             $this->processFile($line, $folderDate, $shift['folder'], $filePath);
-            SyncState::markCaughtUp(SyncState::IN, $line->id);
+            $this->markCaughtUpIfDone($line);
             return;
         }
 
@@ -76,8 +80,18 @@ class ProductInService
 
         if ($lastDate !== $nowDate) {
             // Status calibrating: WIP belum boleh auto-close. Gagal di tengah → tetap belum caught up
+            // Lewat batas waktu → stop, lanjut dari data terakhir di run berikutnya (tetap calibrating)
             SyncState::markCalibrating(SyncState::IN, $line->id);
             $this->calibrate($line, $lastData, $lastDate, $nowDate);
+
+            if ($this->timeUp()) {
+                Log::info('[PRODUCT-IN][CALIBRATION_PAUSED]', [
+                    'line_id' => $line->id,
+                    'last_in' => ProductIn::query()->where('line_id', $line->id)->max('time_in'),
+                ]);
+                return;
+            }
+
             SyncState::markCaughtUp(SyncState::IN, $line->id);
             return;
         }
@@ -104,7 +118,7 @@ class ProductInService
         $startIndex = $lastIndex === false ? 0 : $lastIndex + 1;
 
         $this->processFile($line, $folderDate, $shift['folder'], $filePath, $startIndex);
-        SyncState::markCaughtUp(SyncState::IN, $line->id);
+        $this->markCaughtUpIfDone($line);
     }
 
     /**
@@ -133,16 +147,21 @@ class ProductInService
 
         for ($i = $startIndex; $i < count($data); $i++) {
 
-            // 2. Parse baris, hanya judgement OK
+            // 2. Lewat batas waktu kalibrasi → berhenti (data tersimpan s/d baris ini)
+            if ($this->timeUp()) {
+                return;
+            }
+
+            // 3. Parse baris, hanya judgement OK
             $parsed = $this->parseLine($data[$i]);
 
             if ($parsed && $parsed['judgement'] === 'OK') {
 
-                // 3. Simpan product_in
+                // 4. Simpan product_in
                 $product = $this->save($line, $currentDate, $folder, $parsed);
 
                 if ($product) {
-                    // 4. Update summary, skip jika data lama sudah masuk range summary (first_id..last_id)
+                    // 5. Update summary, skip jika data lama sudah masuk range summary (first_id..last_id)
                     $alreadyCovered = !$product->wasRecentlyCreated
                         && ProductSummary::query()->where('line_id', $product->line_id)
                             ->where('first_id', '<=', $product->id)
@@ -241,10 +260,18 @@ class ProductInService
         $endDate     = Carbon::parse($nowDate)->startOfDay();
         $shifts      = ['DAY', 'NIGHT'];
 
-        // 2. Loop per tanggal & per folder shift
+        // 2. Titik lanjut di folder data terakhir (start index per shift, null = skip)
+        $resume = $this->resumePoints($line, $currentDate, $lastData->part_id);
+
+        // 3. Loop per tanggal & per folder shift
         while ($currentDate->lte($endDate)) {
 
             foreach ($shifts as $shift) {
+
+                // 3.1 Lewat batas waktu → stop
+                if ($this->timeUp()) {
+                    return $count;
+                }
 
                 $filePath = $this->getFilePath($line, $currentDate, $shift);
 
@@ -254,19 +281,17 @@ class ProductInService
 
                 $startIndex = 0;
 
-                // 2.1 Folder data terakhir → lanjut setelah part_id terakhir
+                // 3.2 Folder data terakhir → lanjut setelah part_id terakhir, file sebelumnya skip
                 if ($currentDate->toDateString() === $lastFolderDate) {
 
-                    $data = file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+                    if ($resume[$shift] === null) {
+                        continue;
+                    }
 
-                    $foundIndex = collect($data)->search(
-                        fn ($row) => str_contains($row, $lastData->part_id)
-                    );
-
-                    $startIndex = ($foundIndex !== false) ? $foundIndex + 1 : 0;
+                    $startIndex = $resume[$shift];
                 }
 
-                // 2.2 Proses file (count = jumlah file)
+                // 3.3 Proses file (count = jumlah file)
                 $this->processFile($line, $currentDate, $shift, $filePath, $startIndex);
                 $count++;
             }
@@ -275,5 +300,47 @@ class ProductInService
         }
 
         return $count;
+    }
+
+    /**
+     * Start index per folder shift di tanggal data terakhir. Ketemu di NIGHT → DAY sudah selesai (null = skip),
+     * agar lanjutan kalibrasi tidak memproses ulang file DAY penuh. Tidak ketemu → dari awal.
+     */
+    private function resumePoints(Line $line, Carbon $date, string $needle): array
+    {
+        $find = function (string $shift) use ($line, $date, $needle) {
+            $filePath = $this->getFilePath($line, $date, $shift);
+
+            if (!file_exists($filePath)) {
+                return false;
+            }
+
+            return collect(file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES))
+                ->search(fn ($row) => str_contains($row, $needle));
+        };
+
+        if (($night = $find('NIGHT')) !== false) {
+            return ['DAY' => null, 'NIGHT' => $night + 1];
+        }
+
+        if (($day = $find('DAY')) !== false) {
+            return ['DAY' => $day + 1, 'NIGHT' => 0];
+        }
+
+        return ['DAY' => 0, 'NIGHT' => 0];
+    }
+
+    /** Batas waktu run ini sudah lewat */
+    private function timeUp(): bool
+    {
+        return $this->deadline !== null && microtime(true) >= $this->deadline;
+    }
+
+    /** Caught up hanya jika file terbaca sampai habis (tidak terpotong batas waktu) */
+    private function markCaughtUpIfDone(Line $line): void
+    {
+        if (!$this->timeUp()) {
+            SyncState::markCaughtUp(SyncState::IN, $line->id);
+        }
     }
 }

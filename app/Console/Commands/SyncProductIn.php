@@ -28,16 +28,23 @@ class SyncProductIn extends Command
         ]);
 
         try {
-            // 1. Sync + close WIP di dalam shared write lock product_ins
-            $result = $lock->run(fn () => [
-                'processed' => $service->sync(),
-                'closed'    => $products->closeFinishedProducts(),
-            ]);
+            $result = [];
 
-            // 2. Lock dipakai proses lain → skip, coba lagi menit berikutnya
-            if ($result === null) {
-                Log::info('[PRODUCT-IN][SKIPPED] product_ins sedang dipakai proses lain');
-                return self::SUCCESS;
+            foreach ($service->lines() as $line) {
+
+                // 1. Sync + close WIP di dalam write lock product_ins line ini (line lain tidak ikut tunggu)
+                $lineResult = $lock->run($line->id, fn () => [
+                    'processed' => $service->syncLine($line),
+                    'closed'    => $products->closeFinishedProducts($line->id),
+                ]);
+
+                // 2. Lock line dipakai proses lain → skip line ini, coba lagi menit berikutnya
+                if ($lineResult === null) {
+                    Log::info('[PRODUCT-IN][SKIPPED] product_ins sedang dipakai proses lain', ['line_id' => $line->id]);
+                    continue;
+                }
+
+                $result[$line->id] = $lineResult;
             }
 
             Log::info('[PRODUCT-IN][SUCCESS]', $result);

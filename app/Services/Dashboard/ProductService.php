@@ -42,18 +42,25 @@ class ProductService
     }
 
     /**
-     * Tutup WIP selesai (is_processed = 1). Dipanggil command sync di dalam ProductWriteLock.
+     * Tutup WIP selesai (is_processed = 1) 1 line. Dipanggil command sync di dalam ProductWriteLock line tsb.
      */
-    public function closeFinishedProducts(): int
+    public function closeFinishedProducts(int $lineId): int
     {
-        // 1. Terlewat FIFO (part number Final Assy sudah berganti)
-        $closed = $this->closeSkippedProducts();
+        // 1. Skip jika sync in / out line ini belum caught up (kalibrasi): product out belum lengkap
+        //    → WIP yang sebenarnya sudah out ikut tertutup, FIFO product out gagal
+        if (!SyncState::isLineCaughtUp($lineId)) {
+            return 0;
+        }
 
-        // 2. Melewati semua tahap WIP (kumulatif qty > 740)
-        [, $overflow] = $this->applyStatus($this->openProducts());
+        // 2. Terlewat FIFO (part number Final Assy sudah berganti)
+        $closed = $this->closeSkippedProducts($lineId);
+
+        // 3. Melewati semua tahap WIP line ini (kumulatif qty > 740)
+        [, $overflow] = $this->applyStatus($this->openProducts($lineId));
 
         foreach (array_chunk($overflow, 500) as $partIds) {
-            $closed += ProductIn::query()->whereIn('part_id', $partIds)
+            $closed += ProductIn::query()->where('line_id', $lineId)
+                ->whereIn('part_id', $partIds)
                 ->where('is_processed', 0)
                 ->update(['is_processed' => 1]);
         }
@@ -62,11 +69,12 @@ class ProductService
     }
 
     /**
-     * product_ins open (belum out & belum processed), terbaru dulu.
+     * product_ins open (belum out & belum processed), terbaru dulu. $lineId null = semua line.
      */
-    private function openProducts(): array
+    private function openProducts(?int $lineId = null): array
     {
         return ProductIn::query()->select('part_id', 'part_number', 'time_in', 'quantity', 'created_at')
+            ->when($lineId !== null, fn ($q) => $q->where('line_id', $lineId))
             ->whereNull('product_out_id')
             ->where('is_processed', 0)
             ->orderBy('time_in', 'desc')
@@ -78,55 +86,37 @@ class ProductService
      * Final Assy jalan FIFO: jika part number Final Assy sudah berganti, product_ins yang masuk
      * SEBELUM batch part number tsb dianggap selesai (tidak ter-scan out) → is_processed = 1.
      *
-     * Syarat: sync in & out line tsb sudah caught up. Saat kalibrasi data belum lengkap
-     * → bisa salah menutup WIP yang masih jalan.
+     * Syarat (dicek closeFinishedProducts): sync in & out line tsb sudah caught up.
      */
-    private function closeSkippedProducts(): int
+    private function closeSkippedProducts(int $lineId): int
     {
-        $closed = 0;
+        // 1. Part number Final Assy terakhir
+        $finalPartNumber = ProductOut::query()->where('line_id', $lineId)
+            ->latest('time_out')
+            ->latest('id')
+            ->value('part_number');
 
-        // 1. Line yang masih punya WIP open
-        $lineIds = ProductIn::query()->whereNull('product_out_id')
-            ->where('is_processed', 0)
-            ->distinct()
-            ->pluck('line_id');
-
-        foreach ($lineIds as $lineId) {
-            // 2. Skip jika belum caught up
-            if (!SyncState::isLineCaughtUp((int) $lineId)) {
-                continue;
-            }
-
-            // 3. Part number Final Assy terakhir
-            $finalPartNumber = ProductOut::query()->where('line_id', $lineId)
-                ->latest('time_out')
-                ->latest('id')
-                ->value('part_number');
-
-            if (!$finalPartNumber) {
-                continue;
-            }
-
-            // 4. time_in tertua product_ins open dengan part number tsb
-            $oldestCurrent = ProductIn::query()->where('line_id', $lineId)
-                ->whereNull('product_out_id')
-                ->where('is_processed', 0)
-                ->where('part_number', $finalPartNumber)
-                ->min('time_in');
-
-            if (!$oldestCurrent) {
-                continue;
-            }
-
-            // 5. Tutup semua yang masuk sebelumnya
-            $closed += ProductIn::query()->where('line_id', $lineId)
-                ->whereNull('product_out_id')
-                ->where('is_processed', 0)
-                ->where('time_in', '<', $oldestCurrent)
-                ->update(['is_processed' => 1]);
+        if (!$finalPartNumber) {
+            return 0;
         }
 
-        return $closed;
+        // 2. time_in tertua product_ins open dengan part number tsb
+        $oldestCurrent = ProductIn::query()->where('line_id', $lineId)
+            ->whereNull('product_out_id')
+            ->where('is_processed', 0)
+            ->where('part_number', $finalPartNumber)
+            ->min('time_in');
+
+        if (!$oldestCurrent) {
+            return 0;
+        }
+
+        // 3. Tutup semua yang masuk sebelumnya
+        return ProductIn::query()->where('line_id', $lineId)
+            ->whereNull('product_out_id')
+            ->where('is_processed', 0)
+            ->where('time_in', '<', $oldestCurrent)
+            ->update(['is_processed' => 1]);
     }
 
     /**

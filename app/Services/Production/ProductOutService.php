@@ -13,7 +13,6 @@ use App\Support\NetworkPath;
 use Carbon\Carbon;
 
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
 
@@ -22,6 +21,9 @@ use Illuminate\Support\Collection;
  */
 class ProductOutService
 {
+    /** Batas waktu kalibrasi run ini (microtime), null = tanpa batas */
+    private ?float $deadline = null;
+
     public function __construct(
         private FifoService $fifoService,           // alokasi out → in
         private SummaryService $summaryService,     // update product_summaries
@@ -29,52 +31,43 @@ class ProductOutService
     ) {}
 
     /**
-     * Sync semua line yang punya kanban_path. Return: jumlah data baru.
+     * Line yang punya kanban_path. Command sync tiap line di dalam ProductWriteLock line tsb
+     * (overlap antar run dicegah withoutOverlapping scheduler).
      */
-    public function sync(): int {
+    public function lines()
+    {
+        return Line::query()->whereNotNull('kanban_path')->get();
+    }
 
-        // 1. Lock agar tidak jalan dobel (TTL 300 detik)
-        $lock = Cache::lock('product-out-sync', 300);
+    /**
+     * Sync 1 line. Return: jumlah data baru.
+     */
+    public function sync(Line $line): int {
 
-        if (!$lock->get()) {
-            Log::warning('[PRODUCT-OUT][LOCKED]');
+        // 1. Cek akses folder jaringan, skip jika tidak bisa
+        $access = NetworkPath::check($line->kanban_path);
+
+        if (!$access['ok']) {
+            Log::error('[PRODUCT-OUT][PATH_UNREACHABLE]', [
+                'line_id' => $line->id,
+                'path'    => $line->kanban_path,
+                'reason'  => $access['reason'],
+            ]);
             return 0;
         }
 
-        try {
+        // 2. Batas waktu 1 run line ini (retry + sync), sisanya lanjut di run berikutnya
+        $this->deadline = microtime(true) + ProductWriteLock::CALIBRATION_BUDGET;
 
-            $count = 0;
+        // 3. Retry alokasi yang tertunda, lalu sync data baru
+        $this->retryUnallocated($line);
 
-            foreach (Line::query()->whereNotNull('kanban_path')->get() as $line) {
-
-                // 2. Cek akses folder jaringan, skip jika tidak bisa
-                $access = NetworkPath::check($line->kanban_path);
-
-                if (!$access['ok']) {
-                    Log::error('[PRODUCT-OUT][PATH_UNREACHABLE]', [
-                        'line_id' => $line->id,
-                        'path'    => $line->kanban_path,
-                        'reason'  => $access['reason'],
-                    ]);
-                    continue;
-                }
-
-                // 3. Retry alokasi yang tertunda, lalu sync data baru
-                $this->retryUnallocated($line);
-                $count += $this->syncLine($line);
-            }
-
-            return $count;
-
-        } finally {
-
-            // 4. Lepas lock
-            $lock->release();
-        }
+        return $this->syncLine($line);
     }
 
     /**
      * Sync 1 line: initial load / kalibrasi (ganti hari) / lanjut dari tag terakhir.
+     * Lewat batas waktu (deadline dari sync()) → berhenti, belum caught up.
      */
     private function syncLine(Line $line): int {
 
@@ -100,7 +93,7 @@ class ProductOutService
             }
 
             $count = $this->processFile($line, $folderDate, $shift['folder'], $filePath);
-            SyncState::markCaughtUp(SyncState::OUT, $line->id);
+            $this->markCaughtUpIfDone($line);
             Log::info('[PRODUCT-OUT][SYNC_END]', ['line_id' => $line->id, 'processed' => $count, 'mode' => 'initial']);
             return $count;
         }
@@ -111,8 +104,19 @@ class ProductOutService
 
         if ($lastDate !== $nowDate) {
             // Status calibrating: WIP belum boleh auto-close. Gagal di tengah → tetap belum caught up
+            // Lewat batas waktu → stop, lanjut dari data terakhir di run berikutnya (tetap calibrating)
             SyncState::markCalibrating(SyncState::OUT, $line->id);
             $count = $this->calibrate($line, $lastData, $lastDate, $nowDate);
+
+            if ($this->timeUp()) {
+                Log::info('[PRODUCT-OUT][CALIBRATION_PAUSED]', [
+                    'line_id'   => $line->id,
+                    'processed' => $count,
+                    'last_out'  => ProductOut::query()->where('line_id', $line->id)->max('time_out'),
+                ]);
+                return $count;
+            }
+
             SyncState::markCaughtUp(SyncState::OUT, $line->id);
             Log::info('[PRODUCT-OUT][SYNC_END]', ['line_id' => $line->id, 'processed' => $count, 'mode' => 'calibration']);
             return $count;
@@ -142,7 +146,7 @@ class ProductOutService
         $startIndex = $lastIndex === false ? 0 : $lastIndex + 1;
 
         $count = $this->processFile($line, $folderDate, $shift['folder'], $filePath, $startIndex);
-        SyncState::markCaughtUp(SyncState::OUT, $line->id);
+        $this->markCaughtUpIfDone($line);
 
         Log::info('[PRODUCT-OUT][SYNC_END]', ['line_id' => $line->id, 'processed' => $count]);
 
@@ -196,6 +200,11 @@ class ProductOutService
         try {
             // 2. Parse & simpan tiap baris (hanya judgement OK)
             for ($i = $startIndex; $i < count($data); $i++) {
+
+                // Lewat batas waktu kalibrasi → berhenti (summary tetap di-update di finally)
+                if ($this->timeUp()) {
+                    break;
+                }
 
                 $parsed = $this->parseLine($data[$i]);
 
@@ -306,10 +315,18 @@ class ProductOutService
         $endDate     = Carbon::parse($nowDate)->startOfDay();
         $shifts      = ['DAY', 'NIGHT'];
 
-        // 2. Loop per tanggal & per folder shift
+        // 2. Titik lanjut di folder data terakhir (start index per shift, null = skip)
+        $resume = $this->resumePoints($line, $currentDate, $lastData->tag_id);
+
+        // 3. Loop per tanggal & per folder shift
         while ($currentDate->lte($endDate)) {
 
             foreach ($shifts as $shift) {
+
+                // 3.1 Lewat batas waktu → stop
+                if ($this->timeUp()) {
+                    return $count;
+                }
 
                 $filePath = $this->getFilePath($line, $currentDate, $shift);
 
@@ -319,19 +336,17 @@ class ProductOutService
 
                 $startIndex = 0;
 
-                // 2.1 Folder data terakhir → lanjut setelah tag_id terakhir
+                // 3.2 Folder data terakhir → lanjut setelah tag_id terakhir, file sebelumnya skip
                 if ($currentDate->toDateString() === $lastFolderDate) {
 
-                    $data = file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+                    if ($resume[$shift] === null) {
+                        continue;
+                    }
 
-                    $foundIndex = collect($data)->search(
-                        fn ($row) => str_contains($row, $lastData->tag_id)
-                    );
-
-                    $startIndex = ($foundIndex !== false) ? $foundIndex + 1 : 0;
+                    $startIndex = $resume[$shift];
                 }
 
-                // 2.2 Proses file
+                // 3.3 Proses file
                 $count += $this->processFile($line, $currentDate, $shift, $filePath, $startIndex);
             }
 
@@ -346,6 +361,9 @@ class ProductOutService
      */
     private function retryUnallocated(Line $line): void
     {
+        // Retry maks 1/3 batas waktu, sisanya untuk sync data baru
+        $retryDeadline = min($this->deadline ?? INF, microtime(true) + ProductWriteLock::CALIBRATION_BUDGET / 3);
+
         ProductOut::query()->where('line_id', $line->id)
             ->whereNotExists(function ($q) {
                 $q->select(DB::raw(1))->from('product_ins')
@@ -353,7 +371,12 @@ class ProductOutService
             })
             ->orderBy('time_out')
             ->orderBy('id')
-            ->each(function ($out) {
+            ->each(function ($out) use ($retryDeadline) {
+                // Lewat batas waktu retry → stop, sisanya di-retry run berikutnya
+                if (microtime(true) >= $retryDeadline) {
+                    return false;
+                }
+
                 $ins = $this->fifoService->process($out);
 
                 foreach ($ins->sortBy('id') as $in) {
@@ -367,5 +390,47 @@ class ProductOutService
                     }
                 }
             });
+    }
+
+    /**
+     * Start index per folder shift di tanggal data terakhir. Ketemu di NIGHT → DAY sudah selesai (null = skip),
+     * agar lanjutan kalibrasi tidak memproses ulang file DAY penuh. Tidak ketemu → dari awal.
+     */
+    private function resumePoints(Line $line, Carbon $date, string $needle): array
+    {
+        $find = function (string $shift) use ($line, $date, $needle) {
+            $filePath = $this->getFilePath($line, $date, $shift);
+
+            if (!file_exists($filePath)) {
+                return false;
+            }
+
+            return collect(file($filePath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES))
+                ->search(fn ($row) => str_contains($row, $needle));
+        };
+
+        if (($night = $find('NIGHT')) !== false) {
+            return ['DAY' => null, 'NIGHT' => $night + 1];
+        }
+
+        if (($day = $find('DAY')) !== false) {
+            return ['DAY' => $day + 1, 'NIGHT' => 0];
+        }
+
+        return ['DAY' => 0, 'NIGHT' => 0];
+    }
+
+    /** Batas waktu run ini sudah lewat */
+    private function timeUp(): bool
+    {
+        return $this->deadline !== null && microtime(true) >= $this->deadline;
+    }
+
+    /** Caught up hanya jika file terbaca sampai habis (tidak terpotong batas waktu) */
+    private function markCaughtUpIfDone(Line $line): void
+    {
+        if (!$this->timeUp()) {
+            SyncState::markCaughtUp(SyncState::OUT, $line->id);
+        }
     }
 }
