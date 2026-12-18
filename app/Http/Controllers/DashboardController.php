@@ -53,7 +53,7 @@ class DashboardController extends Controller
 
             // 5. Kartu produksi + WIP
             ...$this->productStatsService->get($lineId),
-            'products'      => $this->productService->get(),
+            'products'      => $this->productService->get($lineId),
         ] : [];
 
         // 6. Render view
@@ -67,11 +67,12 @@ class DashboardController extends Controller
     }
 
     /**
-     * Partial tabel WIP (auto-refresh AJAX).
+     * Partial tabel WIP line terpilih (auto-refresh AJAX). Belum pilih line → kosong.
      */
     public function fetchProductsTable()
     {
-        $products = $this->productService->get();
+        $lineId   = session('selected_line_id');
+        $products = $lineId ? $this->productService->get((int) $lineId) : [];
 
         return view('dashboards.partials.product-table', compact('products'));
     }
