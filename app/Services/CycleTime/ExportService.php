@@ -13,12 +13,15 @@ use Carbon\Carbon;
  */
 class ExportService
 {
+    /**
+     * Dependency injection
+     */
     public function __construct(
         protected FilterService $filterService      // time window shift
     ) {}
 
     /**
-     * Log sensor_histories sesuai filter line / pattern / tanggal + shift.
+     * Log sensor_histories sesuai filter line, pattern, tanggal & shift.
      */
     public function getFilteredLogs($patternId, $date, $shiftId, $lineId = null)
     {
@@ -31,7 +34,7 @@ class ExportService
             $query->where('pattern_id', $patternId);
         }
 
-        // 3. Filter time window shift (jika tanggal & shift diisi)
+        // 3. Filter time window shift (jika tanggal & shift ada)
         if ($date && $shiftId) {
             $query = $this->filterService->apply($query, $date, $shiftId);
         }
@@ -72,7 +75,7 @@ class ExportService
 
         $columns = ['Time', 'Pattern', 'POS', 'Duration (s)', 'Status'];
 
-        // 2. Tulis baris CSV langsung ke output
+        // 2. Tulis CSV langsung ke output stream
         $callback = function () use ($logs, $columns, $posMapping) {
             $file = fopen('php://output', 'w');
             fputcsv($file, $columns);

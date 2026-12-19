@@ -9,6 +9,7 @@ use App\Models\Pattern;
  */
 class SensorLimitService
 {
+    /** Return: ['ucl' => max_time, 'lcl' => min_time] */
     public function get(int $patternId): array
     {
         $pattern = Pattern::query()->findOrFail($patternId);

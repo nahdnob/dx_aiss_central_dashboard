@@ -20,9 +20,8 @@ class SensorHistory extends Model
     ];
 
     /**
-     * Sembunyikan data sampah: pembacaan dengan duration < except_time milik
-     * pattern-nya (trigger tidak sengaja). Baris yang durasinya belum dihitung
-     * (null) tetap disertakan.
+     * Scope: buang noise (duration < except_time pattern, mis. trigger tidak sengaja).
+     * Record dengan duration null (belum dihitung) tetap ikut.
      */
     public function scopeAboveExceptTime($query)
     {

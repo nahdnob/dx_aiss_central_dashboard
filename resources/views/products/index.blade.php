@@ -11,19 +11,22 @@
             Track part numbers, quantities, and timestamps across all input/output points.
         </x-jumbotron>
 
-        {{-- SUMMARY CARDS --}}
-        <x-utility.auto-refresh :url="route('products.stats')" :interval="5000" class="block mb-6">
-            @include('products.partials.stats')
-        </x-utility.auto-refresh>
+        {{-- Satu request polling mengisi ketiga slot (lihat ProductController::live) --}}
+        <x-utility.auto-refresh :url="route('products.live')" :interval="5000" data-refresh-mode="slots">
+            {{-- SUMMARY CARDS --}}
+            <div data-refresh-slot="stats" class="block mb-6">
+                @include('products.partials.stats')
+            </div>
 
-        {{-- PRODUCTION SUMMARY --}}
-        <x-utility.auto-refresh :url="route('products.summary')" :interval="5000">
-            @include('products.partials.summary')
-        </x-utility.auto-refresh>
+            {{-- PRODUCTION SUMMARY --}}
+            <div data-refresh-slot="summary">
+                @include('products.partials.summary')
+            </div>
 
-        {{-- PRODUCTION LOG --}}
-        <x-utility.auto-refresh :url="route('products.log')" :interval="5000">
-            @include('products.partials.log')
+            {{-- PRODUCTION LOG --}}
+            <div data-refresh-slot="log">
+                @include('products.partials.log')
+            </div>
         </x-utility.auto-refresh>
     </div>
 

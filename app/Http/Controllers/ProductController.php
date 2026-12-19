@@ -40,19 +40,18 @@ class ProductController extends Controller
             ->header('Cache-Control', 'no-store');
     }
 
-    /** Partial tabel summary */
-    public function summary()
+    /**
+     * Semua bagian halaman Production dalam satu request (dipakai auto-refresh
+     * mode "slots"), supaya polling cukup 1 request, bukan 3.
+     */
+    public function live(Request $request)
     {
         return response()
-            ->view('products.partials.summary', $this->summaryData())
-            ->header('Cache-Control', 'no-store');
-    }
-
-    /** Partial tabel log */
-    public function log(Request $request)
-    {
-        return response()
-            ->view('products.partials.log', $this->logData($request))
+            ->json([
+                'stats'   => view('products.partials.stats', $this->statsData())->render(),
+                'summary' => view('products.partials.summary', $this->summaryData())->render(),
+                'log'     => view('products.partials.log', $this->logData($request))->render(),
+            ])
             ->header('Cache-Control', 'no-store');
     }
 

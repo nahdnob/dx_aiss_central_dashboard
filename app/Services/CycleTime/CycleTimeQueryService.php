@@ -11,7 +11,8 @@ use App\Models\PatternHistory;
 class CycleTimeQueryService
 {
     /**
-     * Pattern aktif = pattern_histories terakhir di line ini. Return: [id, data]
+     * Pattern aktif = pattern_histories terbaru di line ini.
+     * Return: ['id' => pattern_id, 'data' => Pattern + sensors]
      */
     public function getActivePattern()
     {
@@ -29,7 +30,7 @@ class CycleTimeQueryService
     }
 
     /**
-     * Semua pattern di line ini, urut nama.
+     * Semua pattern di line ini (ASC by name).
      */
     public function getAllPatterns()
     {

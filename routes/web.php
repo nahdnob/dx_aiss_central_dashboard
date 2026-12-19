@@ -48,6 +48,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/risk-assessments', [RiskAssessmentController::class, 'index'])->name('risk-assessments.index');
 
             Route::get('/cycletimes/monitoring', [CycleTimeController::class, 'index'])->name('cycletimes.monitoring.index');
+            Route::get('/cycletimes/monitoring/live', [CycleTimeController::class, 'live'])->name('cycletimes.monitoring.live');
             Route::get('/cycletimes/monitoring/export-csv', [CycleTimeController::class, 'exportCsv'])->name('cycletimes.monitoring.export-csv');
             Route::get('/cycletimes/monitoring/export-pdf', [CycleTimeController::class, 'exportPdf'])->name('cycletimes.monitoring.export-pdf');
         });
@@ -62,8 +63,7 @@ Route::middleware('auth')->group(function () {
             Route::resource('line-performance', LinePerformanceController::class);
             Route::get('/marquee-texts', [MarqueeTextController::class, 'index'])->name('marquee-texts.index');
             Route::put('/marquee-texts', [MarqueeTextController::class, 'update'])->name('marquee-texts.update');
-            Route::get('/products/summary', [ProductController::class, 'summary'])->name('products.summary');
-            Route::get('/products/log', [ProductController::class, 'log'])->name('products.log');
+            Route::get('/products/live', [ProductController::class, 'live'])->name('products.live');
             Route::resource('products', ProductController::class);
 
             Route::resource('dasgs', DasgController::class)
