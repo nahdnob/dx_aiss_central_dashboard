@@ -41,9 +41,9 @@ class DashboardController extends Controller
     {
         $lineId = session('selected_line_id');
 
-        // 1. Best Record & 3. Line Performance (semua line)
-        $bestRecord       = $this->bestRecordService->get();
-        $linePerformances = $this->linePerformanceService->get()['linePerformances'];
+        // 1. Best Record & 3. Line Performance (line terpilih)
+        $bestRecord       = $this->bestRecordService->get($lineId ? (int) $lineId : null);
+        $linePerformances = $this->linePerformanceService->get($lineId ? (int) $lineId : null)['linePerformances'];
 
         // Data per line (kosong jika belum pilih line)
         $lineData = $lineId ? [

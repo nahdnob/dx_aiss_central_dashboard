@@ -82,9 +82,9 @@ class BestRecordController extends Controller
             'action.required' => 'Action is required!',
         ]);
 
-        // 2. Simpan
-        $ncd = Ncd::query()->findOrFail($id);
-        $ncd->update($request->all());
+        // 2. Simpan (hanya NCD line terpilih, line_id tidak ikut diubah)
+        $ncd = $this->findForLine($id);
+        $ncd->update($request->only('date', 'claim', 'action'));
 
         return redirect()->route('best-records.index')->with(['success' => 'Data Berhasil Diperbarui!']);
     }
@@ -94,9 +94,17 @@ class BestRecordController extends Controller
      */
     public function destroy($id):RedirectResponse{
 
-        $ncd = Ncd::query()->findOrFail($id);
+        $ncd = $this->findForLine($id);
         $ncd->delete();
 
         return redirect()->route('best-records.index')->with(['success' => 'Data Berhasil Dihapus!']);
+    }
+
+    /**
+     * NCD milik line terpilih; line lain → 404.
+     */
+    private function findForLine($id): Ncd
+    {
+        return Ncd::query()->where('line_id', session('selected_line_id'))->findOrFail($id);
     }
 }

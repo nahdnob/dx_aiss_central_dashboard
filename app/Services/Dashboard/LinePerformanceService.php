@@ -5,14 +5,15 @@ namespace App\Services\Dashboard;
 use App\Models\LinePerformance;
 
 /**
- * Data chart line performance (OEE) 3 bulan terakhir.
+ * Data chart line performance (OEE) 3 bulan terakhir per line.
  */
 class LinePerformanceService
 {
-    public function get(): array
+    public function get(?int $lineId): array
     {
-        // 1. 3 bulan terakhir, lalu dibalik → urut lama ke baru
-        $linePerformances = LinePerformance::query()->orderBy('year', 'desc')
+        // 1. 3 bulan terakhir line ini (belum pilih line → kosong), lalu dibalik → urut lama ke baru
+        $linePerformances = LinePerformance::query()->where('line_id', $lineId ?? 0)
+                                           ->orderBy('year', 'desc')
                                            ->orderByRaw("FIELD(month,'January','February','March','April','May','June','July','August','September','October','November','December') DESC")
                                            ->take(3)
                                            ->get()
