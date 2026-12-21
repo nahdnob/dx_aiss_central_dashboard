@@ -13,6 +13,8 @@ use App\Services\Dashboard\LinePerformanceService;
 use App\Services\Dashboard\MarqueeTextService;
 use App\Services\Dashboard\ProductService;
 use App\Services\Production\ProductStatsService;
+use App\Services\Production\SyncState;
+use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
 
 /**
@@ -54,6 +56,7 @@ class DashboardController extends Controller
             // 5. Kartu produksi + WIP
             ...$this->productStatsService->get($lineId),
             'products'      => $this->productService->get($lineId),
+            'calibrating'   => SyncState::isLineCalibrating((int) $lineId),
         ] : [];
 
         // 6. Render view
@@ -75,6 +78,23 @@ class DashboardController extends Controller
         $products = $lineId ? $this->productService->get((int) $lineId) : [];
 
         return view('dashboards.partials.product-table', compact('products'));
+    }
+
+    /**
+     * Tabel WIP + status kalibrasi dalam 1 request (auto-refresh mode "slots").
+     */
+    public function fetchWip(): JsonResponse
+    {
+        $lineId      = session('selected_line_id');
+        $products    = $lineId ? $this->productService->get((int) $lineId) : [];
+        $calibrating = $lineId && SyncState::isLineCalibrating((int) $lineId);
+
+        return response()
+            ->json([
+                'table' => view('dashboards.partials.product-table', compact('products'))->render(),
+                'sync'  => view('dashboards.partials.sync-status', compact('calibrating'))->render(),
+            ])
+            ->header('Cache-Control', 'no-store');
     }
 
     /**

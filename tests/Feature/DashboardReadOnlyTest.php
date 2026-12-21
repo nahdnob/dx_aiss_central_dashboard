@@ -30,6 +30,9 @@ class DashboardReadOnlyTest extends TestCase
 
         $this->withSession($session)->get('/')->assertOk();
         $this->withSession($session)->get(route('products.fetchTable'))->assertOk();
+        $this->withSession($session)->get(route('products.fetchWip'))
+            ->assertOk()
+            ->assertJsonStructure(['table', 'sync']);
 
         $this->assertSame([], $writes);
     }
