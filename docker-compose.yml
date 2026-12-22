@@ -1,0 +1,104 @@
+# Jalankan: docker compose up -d --build
+# Buka    : http://localhost:8000
+
+x-app-env: &app-env
+  # Nilai di sini menimpa .env Laravel khusus saat jalan di Docker
+  DB_HOST: db
+  DB_PORT: "3306"
+  DB_DATABASE: db_aiss
+  DB_USERNAME: aiss
+  DB_PASSWORD: aiss_pass
+  TZ: Asia/Jakarta
+
+services:
+  app:
+    build: .
+    image: dx_aiss_central_dashboard:latest
+    container_name: aiss_app
+    restart: unless-stopped
+    ports:
+      - "8000:80"
+    environment: *app-env
+    volumes:
+      - ./.env:/var/www/html/.env:ro          # pakai .env yang sama dengan Laragon
+      - ./storage/app:/var/www/html/storage/app # file upload (sops, machines, users, dll)
+      - logs:/var/www/html/storage/logs
+    depends_on:
+      db:
+        condition: service_healthy
+
+  scheduler:
+    image: dx_aiss_central_dashboard:latest
+    pull_policy: never   # image ini dibuat lokal oleh service app, jangan dicari di Docker Hub
+    container_name: aiss_scheduler
+    restart: unless-stopped
+    user: www-data
+    command: php artisan schedule:work   # menjalankan sync-product & sensor tiap menit
+    environment:
+      <<: *app-env
+      # Path share Windows di tabel `lines` diterjemahkan ke folder mount di bawah
+      NETWORK_PATH_MAP: '\\192.168.250.105\Users=/mnt/smb-105;\\192.168.250.182\Users=/mnt/smb-182;\\192.168.250.5\Users=/mnt/smb-5;\\192.168.250.82\Users=/mnt/smb-82'
+    volumes:
+      - ./.env:/var/www/html/.env:ro
+      - ./storage/app:/var/www/html/storage/app
+      - logs:/var/www/html/storage/logs
+      - smb_105:/mnt/smb-105:ro   # pokayoke  \\192.168.250.105\Users
+      - smb_182:/mnt/smb-182:ro   # kanban    \\192.168.250.182\Users  (Line 2)
+      - smb_5:/mnt/smb-5:ro       # pokayoke  \\192.168.250.5\Users    (Line 1)
+      - smb_82:/mnt/smb-82:ro     # kanban    \\192.168.250.82\Users   (Line 1)
+    depends_on:
+      app:
+        condition: service_started
+      db:
+        condition: service_healthy
+
+  db:
+    image: mysql:8.0
+    container_name: aiss_db
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: db_aiss
+      MYSQL_USER: aiss
+      MYSQL_PASSWORD: aiss_pass
+      TZ: Asia/Jakarta
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3307:3306"   # 3307 supaya tidak bentrok dengan MySQL Laragon
+    volumes:
+      - dbdata:/var/lib/mysql
+      - ./docker/mysql-init:/docker-entrypoint-initdb.d:ro  # *.sql di sini di-import saat pertama kali
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  dbdata:
+  logs:
+  # Share Windows (SMB) PC pokayoke & kanban. Isi SMB_* di file .env.
+  smb_105:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: "//192.168.250.105/Users"
+      o: "addr=192.168.250.105,username=${SMB_105_USER},password=${SMB_105_PASS},vers=${SMB_VERS:-3.0},ro,soft,uid=33,gid=33,file_mode=0444,dir_mode=0555"
+  smb_182:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: "//192.168.250.182/Users"
+      o: "addr=192.168.250.182,username=${SMB_182_USER},password=${SMB_182_PASS},vers=${SMB_VERS:-3.0},ro,soft,uid=33,gid=33,file_mode=0444,dir_mode=0555"
+  smb_5:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: "//192.168.250.5/Users"
+      o: "addr=192.168.250.5,username=${SMB_5_USER},password=${SMB_5_PASS},vers=${SMB_VERS:-3.0},ro,soft,uid=33,gid=33,file_mode=0444,dir_mode=0555"
+  smb_82:
+    driver: local
+    driver_opts:
+      type: cifs
+      device: "//192.168.250.82/Users"
+      o: "addr=192.168.250.82,username=${SMB_82_USER},password=${SMB_82_PASS},vers=${SMB_VERS:-3.0},ro,soft,uid=33,gid=33,file_mode=0444,dir_mode=0555"

@@ -126,11 +126,11 @@ class ProductInService
      */
     private function getFilePath(Line $line, $date, string $shift): string
     {
-        return $line->pokayoke_path . '\\'
+        return NetworkPath::resolve($line->pokayoke_path . '\\'
                 . $date->year . '\\'
                 . $date->month . '\\'
                 . $date->format('d') . '\\'
-                . $shift . '\\PRODUCTION DATA\\Data Scan.txt';
+                . $shift . '\\PRODUCTION DATA\\Data Scan.txt');
     }
 
     /**

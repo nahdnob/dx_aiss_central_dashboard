@@ -158,11 +158,11 @@ class ProductOutService
      */
     private function getFilePath(Line $line, $date, string $shift): string {
 
-        return $line->kanban_path . '\\'
+        return NetworkPath::resolve($line->kanban_path . '\\'
                 . $date->year . '\\'
                 . $date->month . '\\'
                 . $date->format('d') . '\\'
-                . $shift . '\\KANBAN DATA\\Data.txt';
+                . $shift . '\\KANBAN DATA\\Data.txt');
     }
 
     /**
