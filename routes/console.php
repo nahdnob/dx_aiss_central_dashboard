@@ -14,14 +14,10 @@ Artisan::command('inspire', function () {
  |  SCHEDULER (semua tiap menit, overlap lock 10 menit)
  * ===================================================================== */
 
-// 1. Sync product in (pokayoke → product_ins)
-Schedule::command('app:sync-product-in')
-        ->everyMinute()
-        ->withoutOverlapping(10)
-        ->runInBackground();
-
-// 2. Sync product out (kanban → product_outs + FIFO)
-Schedule::command('app:sync-product-out')
+// 1–2. Sync product in (pokayoke → product_ins) LALU product out (kanban → product_outs + FIFO).
+//      Satu proses berurutan, bukan dua jadwal paralel: keduanya menulis product_ins dan
+//      saling deadlock bila jalan bersamaan (lihat App\Console\Commands\SyncProduction).
+Schedule::command('app:sync-production')
         ->everyMinute()
         ->withoutOverlapping(10)
         ->runInBackground();
