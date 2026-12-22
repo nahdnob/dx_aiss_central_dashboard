@@ -143,7 +143,8 @@ const COLOR = {
     normal: 'rgba(234,179,8,0.75)',    // yellow-500
     high:   'rgba(156,163,175,0.6)',   // gray-400
     low:    'rgba(156,163,175,0.6)',   // gray-400
-    ma:     '#0ea5e9',                 // sky-500
+    ma:     '#4338ca',                 // indigo-700: kontras jelas di atas titik kuning & putih
+    halo:   '#ffffff',                 // garis putih di bawah MA, memisahkan dari titik
 };
 
 const fmt = v => `${v.toFixed(2)}s`;
@@ -215,13 +216,11 @@ function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl 
 
         if (maSize > 0) {
             const ma = movingAverage(rows.map(d => (yMax && d.y > yMax ? null : d.y)), maSize);
-            sets.push({
-                type: 'line', label: `MA ${maSize}`,
-                data: ma.map((y, i) => ({ x: i, y })).filter(p => p.y !== null),
-                // Makin banyak data, makin tipis garis agar scatter di bawahnya tetap terbaca
-                borderColor: COLOR.ma, borderWidth: rows.length > 500 ? 1 : rows.length > 150 ? 1.25 : 1.5, pointRadius: 0, pointHoverRadius: 0,
-                tension: 0.25, fill: false, order: 0,
-            });
+            const maPoints = ma.map((y, i) => ({ x: i, y })).filter(p => p.y !== null);
+            const line = { type: 'line', data: maPoints, pointRadius: 0, pointHoverRadius: 0, tension: 0.25, fill: false };
+            // Halo putih 4px di bawah garis MA (order lebih besar = digambar lebih dulu)
+            sets.push({ ...line, label: 'MA halo', halo: true, borderColor: COLOR.halo, borderWidth: 4, order: 0.5 });
+            sets.push({ ...line, label: `MA ${maSize}`, borderColor: COLOR.ma, borderWidth: 2, order: 0 });
         }
         return sets;
     }
@@ -288,6 +287,7 @@ function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl 
                     padding: 10,
                     cornerRadius: 8,
                     displayColors: false,
+                    filter: item => !item.dataset.halo,   // halo bukan data
                     callbacks: {
                         title: items => rows[items[0].parsed.x]?.x ?? '',
                         label: item => {
