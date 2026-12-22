@@ -339,7 +339,78 @@ docker exec aiss_app tail -50 storage/logs/laravel.log
 
 ---
 
-## 12. Troubleshooting
+## 12. Memindahkan data dari Docker ke PC lain (Laragon)
+
+### a. Export di PC yang menjalankan Docker
+
+```bash
+bash docker/export-db.sh
+# → backups/db_aiss_20261222_1547.sql  (±44 MB)
+```
+
+Isi dump:
+- Struktur **semua** tabel, plus data master, produksi (`product_ins/outs/summaries`),
+  sensor (`sensor_histories/summaries`, termasuk pembacaan NG), user, SOP, mesin, dll.
+- Tabel teknis **tanpa data**: `cache`, `cache_locks`, `sessions`, `jobs`, `job_batches`,
+  `failed_jobs`, `password_reset_tokens`, `activity_logs`. Isinya tidak berguna di PC lain,
+  dan sesi/lock dari Docker justru bisa mengganggu.
+- `--single-transaction` membuat snapshot konsisten tanpa mengunci tabel, jadi scheduler
+  tetap jalan selama export.
+
+Folder `backups/` ada di `.gitignore`, jadi dump tidak ikut ter-commit. Pindahkan file ke PC lain
+lewat flashdisk atau share folder.
+
+**File upload juga perlu dibawa.** SOP, DASG, risk assessment, foto mesin dan user tidak ada
+di database, tapi di folder `storage/app/public/` (±130 MB). Salin seluruh folder itu ke
+folder yang sama di PC tujuan.
+
+### b. Import di PC tujuan (Laragon)
+
+1. Clone project dan `composer install`, `npm install && npm run build`, `cp .env.example .env`,
+   `php artisan key:generate` (atau salin `APP_KEY` dari PC asal).
+2. Start Laragon (Apache + MySQL).
+3. Buat database dan import (Git Bash, di folder project):
+   ```bash
+   MYSQL=$(ls /c/laragon/bin/mysql/*/bin/mysql.exe | head -1)
+   "$MYSQL" -uroot -e "CREATE DATABASE db_aiss CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+   "$MYSQL" -uroot db_aiss < backups/db_aiss_20261222_1547.sql
+   ```
+   Atau lewat HeidiSQL: buat database `db_aiss`, lalu *File → Run SQL file...* pilih file dump.
+   > Kalau `db_aiss` sudah ada dan mau ditimpa: dump berisi `DROP TABLE IF EXISTS`, jadi tabel
+   > lama terganti. Backup dulu kalau isinya penting.
+4. Atur `.env` ke MySQL Laragon:
+   ```
+   DB_HOST=127.0.0.1
+   DB_PORT=3306
+   DB_DATABASE=db_aiss
+   DB_USERNAME=root
+   DB_PASSWORD=
+   ```
+   Biarkan bagian `SMB_*` kosong (Laragon membaca share Windows langsung).
+5. Salin `storage/app/public/` dari PC asal, lalu:
+   ```bash
+   php artisan storage:link
+   php artisan migrate --force     # harusnya "Nothing to migrate"
+   php artisan optimize:clear
+   ```
+6. Buka aplikasi lewat URL Laragon. Login memakai user yang sama dengan di Docker.
+
+### c. Cek hasil import
+
+```bash
+"$MYSQL" -uroot db_aiss -e 'SELECT (SELECT COUNT(*) FROM `lines`) line_, (SELECT COUNT(*) FROM users) user_, (SELECT COUNT(*) FROM sensor_histories) sensor, (SELECT COUNT(*) FROM product_ins) prod_in;'
+```
+
+Bandingkan dengan sumber (`docker exec aiss_db mysql -uroot -proot db_aiss -e '...'`). Selisih
+kecil di tabel sensor/produksi wajar karena scheduler terus menambah data setelah export.
+
+> ⚠️ Kalau PC tujuan juga menjalankan **scheduler** (`php artisan schedule:work`) dan bisa
+> mengakses PC pokayoke/kanban, data akan terus bertambah di sana secara terpisah. Kedua
+> database tidak saling sinkron; dump hanyalah salinan pada satu titik waktu.
+
+---
+
+## 13. Troubleshooting
 
 | Masalah | Penyebab & solusi |
 |---|---|

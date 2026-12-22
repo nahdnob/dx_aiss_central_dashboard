@@ -20,3 +20,4 @@ docker-compose.yml
 .phpunit.result.cache
 tests
 docs
+backups
