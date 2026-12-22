@@ -5,58 +5,71 @@ namespace App\Services\Sensor;
 use App\Models\Line;
 use App\Models\SensorSummary;
 use App\Models\SensorHistory;
+use App\Models\WorkHour;
 use App\Models\Pattern;
 
 use App\Services\Sensor\SensorContextService;
 use Carbon\Carbon;
 
 /**
- * Update sensor_summaries (avg / max / min CT) per sensor per jam kerja.
+ * Mengisi sensor_summaries: avg / max / min CT per sensor per jam kerja.
+ *
+ * Alur:
+ *  1. run()            → resolve shift, jam kerja & rentang shift aktif,
+ *                        lalu panggil summarizeLine() per line.
+ *  2. summarizeLine()  → per sensor di pattern aktif:
+ *                        belum ada summary → buat record kosong,
+ *                        sudah ada         → hitung avg / max / min dari
+ *                                            history status OK.
+ *
+ * Catatan:
+ *  - Record history ditautkan ke summary oleh CompletingDataService.
+ *  - Shift malam (lewat 00:00) didukung via shiftWindow().
  */
 class SensorSummaryService
 {
+    /**
+     * Dependency injection
+     */
     public function __construct(
-        private SensorContextService $context       // shift, jam kerja, pattern aktif
+        private SensorContextService $context       // shift, jam kerja & pattern aktif
     ) {}
 
     /**
-     * Proses semua line untuk jam kerja saat ini.
+     * Entry point: proses semua line pada jam kerja aktif.
      */
-    public function run(): void {
+    public function run(?Carbon $now = null): void {
 
-        // 1. Waktu sekarang
-        $now  = Carbon::now();
+        // 1. Waktu acuan (H:i:s)
+        $now  = $now ?? Carbon::now();
         $time = $now->format('H:i:s');
 
-        // 2. Shift & jam kerja aktif, di luar jam kerja → skip
+        // 2. Resolve shift & jam kerja aktif
         $shift = $this->context->currentShift($time);
         $workHour = $this->context->currentWorkHour($time);
 
-        if (!$shift || !$workHour) {
+        if (!$shift || !$workHour) {      // di luar jam kerja → stop
             return;
         }
 
-        // 3. Rentang jam shift (awal jam ke-1 s/d akhir jam terakhir; shift malam melewati tengah malam)
-        $window = $this->context->shiftWindow($shift, $now);
+        // 3. Rentang datetime shift (filter data)
+        [$start, $end] = $this->context->shiftWindow($shift, $now);
 
         // 4. Proses per line
         foreach (Line::all() as $line) {
-            $this->summarizeLine($line->id, $window, $workHour);
+            $this->summarizeLine($line->id, $start, $end, $workHour);
         }
     }
 
     /**
-     * Buat / update summary jam ini untuk semua sensor di pattern aktif.
+     * Buat / update summary semua sensor di pattern aktif line ini.
      */
-    /**
-     * @param  array{0: Carbon, 1: Carbon}  $window  rentang jam shift berjalan
-     */
-    private function summarizeLine(int $lineId, array $window, int $workHour): void
+    private function summarizeLine(int $lineId, Carbon $start, Carbon $end, int $workHour): void
     {
-        // 1. Pattern aktif line ini
+        // 1. Pattern aktif & daftar sensor
         $pattern = $this->context->currentPattern($lineId);
 
-        if (!$pattern) {
+        if (!$pattern) {                  // tanpa pattern aktif → skip
             return;
         }
 
@@ -64,16 +77,16 @@ class SensorSummaryService
 
         foreach ($sensors as $sensor) {
 
-            // 2. Summary jam ini untuk sensor ini
+            // 2. Summary jam kerja aktif
             $summary = SensorSummary::query()->select(['id','work_hour_id', 'pattern_id', 'sensor_id', 'line_id', 'average', 'maximal', 'minimal'])
-                                    ->whereBetween('created_at', $window)
+                                    ->whereBetween('created_at', [$start, $end])
                                     ->where('work_hour_id', '=', $workHour, 'and')
                                     ->where('pattern_id', '=', $pattern, 'and')
                                     ->where('sensor_id', '=', $sensor->id, 'and')
                                     ->where('line_id', '=', $lineId, 'and')
                                     ->first();
 
-            // 3. Belum ada → buat baris kosong (diisi di run berikutnya)
+            // 3. Belum ada → buat record kosong (diisi di run berikutnya)
             if (!$summary) {
 
                 SensorSummary::query()->create(
@@ -89,10 +102,10 @@ class SensorSummaryService
                 );
             } else {
 
-                // 4. Sudah ada → hitung avg / max / min dari history status OK
+                // 4. Sudah ada → avg / max / min dari history status OK
                 $summaryId = $summary->id;
 
-                $datas = SensorHistory::query()->whereBetween('time', $window)
+                $datas = SensorHistory::query()->whereBetween('time', [$start, $end])
                                       ->where('sensor_summary_id', '=', $summaryId, 'and')
                                       ->where('status', '=', 1, 'and')
                                       ->pluck('duration');

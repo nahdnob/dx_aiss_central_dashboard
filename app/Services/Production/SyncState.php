@@ -39,6 +39,15 @@ class SyncState
         return self::isCaughtUp(self::IN, $lineId) && self::isCaughtUp(self::OUT, $lineId);
     }
 
+    /**
+     * Line sedang kalibrasi (in / out bernilai false). Belum pernah sync (null) → bukan kalibrasi.
+     */
+    public static function isLineCalibrating(int $lineId): bool
+    {
+        return Cache::get(self::key(self::IN, $lineId)) === false
+            || Cache::get(self::key(self::OUT, $lineId)) === false;
+    }
+
     private static function key(string $source, int $lineId): string
     {
         return "production-sync:caught-up:{$source}:{$lineId}";

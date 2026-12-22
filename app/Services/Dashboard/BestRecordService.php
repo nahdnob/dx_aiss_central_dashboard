@@ -7,20 +7,30 @@ use Carbon\Carbon;
 use App\Models\Ncd;
 
 /**
- * Best record: jumlah hari kerja tanpa NCD sejak NCD terakhir.
+ * Best record per line: jumlah hari kerja tanpa NCD sejak NCD terakhir line tsb.
  */
 class BestRecordService
 {
-    public function get(): array
+    public function get(?int $lineId): array
     {
-        // 1. Semua tanggal NCD & NCD terakhir
-        $dates   = Ncd::query()->pluck('date');
-        $lastDay = Ncd::query()->orderBy('date', 'desc')->value('date');
+        // 1. Belum pilih line → kosong
+        if (!$lineId) {
+            return ['dates' => collect(), 'last_day' => null, 'day_count' => null];
+        }
+
+        // 2. Semua tanggal NCD & NCD terakhir line ini
+        $dates   = Ncd::query()->where('line_id', $lineId)->orderBy('date', 'desc')->pluck('date');
+        $lastDay = $dates->first();
+
+        // 3. Belum ada NCD → tidak ada titik awal hitungan
+        if (!$lastDay) {
+            return ['dates' => $dates, 'last_day' => null, 'day_count' => null];
+        }
 
         $lastDay = Carbon::parse($lastDay);
         $today   = Carbon::now();
 
-        // 2. Selisih hari kerja (Senin–Jumat) s/d hari ini
+        // 4. Selisih hari kerja (Senin–Jumat) s/d hari ini
         $daysDifference = $lastDay->diffInWeekdays($today);
 
         return [

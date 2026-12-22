@@ -61,7 +61,7 @@ class LinePerformanceController extends Controller
 	 */
 	public function edit(string $id) {
 
-		$linep = LinePerformance::query()->select('id', 'line_id', 'month', 'year', 'target', 'actual')->findOrFail($id);
+		$linep = $this->findForLine($id);
 
 		return response()->json($linep);
 	}
@@ -79,8 +79,8 @@ class LinePerformanceController extends Controller
 			'actual' => 'required|regex:/^\d+(\.\d{1,2})?$/',
 		]);
 
-		// 2. Data lama
-		$linep = LinePerformance::query()->select('id', 'line_id', 'month', 'year', 'target', 'actual')->findOrFail($id);
+		// 2. Data lama (hanya line terpilih)
+		$linep = $this->findForLine($id);
 
 		// 3. Normalisasi desimal koma → titik, lalu update
 		$targetValue = str_replace(',', '.', $request->input('target'));
@@ -102,10 +102,20 @@ class LinePerformanceController extends Controller
 	 */
 	public function destroy($id){
 
-		$linePerformance = LinePerformance::query()->findOrFail($id);
+		$linePerformance = $this->findForLine($id);
 
     	$linePerformance->delete();
 
     return redirect()->route('line-performance.index')->with(['success' => 'Data Berhasil Dihapus!']);
+	}
+
+	/**
+	 * Data milik line terpilih; line lain → 404.
+	 */
+	private function findForLine($id): LinePerformance
+	{
+		return LinePerformance::query()->select('id', 'line_id', 'month', 'year', 'target', 'actual')
+										   ->where('line_id', session('selected_line_id'))
+										   ->findOrFail($id);
 	}
 }

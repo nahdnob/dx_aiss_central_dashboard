@@ -36,7 +36,11 @@
             @php $chartConfig = [
                 'labels'    => collect($data)->pluck('label'),
                 'durations' => collect($data)->pluck('duration'),
-                'scl'       => (float) ($activePattern?->cycle_time ?? 0),
+                // Avg tanpa filter status (hanya jika dihitung controller)
+                'durationsAll' => array_key_exists('duration_all', collect($data)->first() ?? [])
+                    ? collect($data)->pluck('duration_all')
+                    : null,
+                'scl'     => (float) ($activePattern?->cycle_time ?? 0),
                 'maxTime'   => (float) ($activePattern?->max_time ?? 0),
             ]; @endphp
             <script type="application/json" data-ct-chart-config>@json($chartConfig)</script>

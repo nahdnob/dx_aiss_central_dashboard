@@ -6,6 +6,12 @@
         <p class="{{ $compact ? 'text-base' : 'text-xl' }} font-bold uppercase">Line Performance</p>
     </div>
     <!-- 3 Kolom -->
+    {{-- Belum pilih line / line ini belum punya data --}}
+    @if ($items->isEmpty())
+        <div class="w-full flex-1 flex items-center justify-center p-6 border border-dashed rounded-lg bg-white">
+            <p class="text-sm font-medium text-gray-500">No line performance data for this line</p>
+        </div>
+    @else
     <div @class(['w-full flex-1 grid grid-cols-1 md:grid-cols-3', 'gap-3' => $compact, 'gap-4' => !$compact])>
         @foreach ($items as $item)
             <!-- Kolom 1 -->
@@ -17,4 +23,5 @@
             </div>
         @endforeach
     </div>
+    @endif
 </div>

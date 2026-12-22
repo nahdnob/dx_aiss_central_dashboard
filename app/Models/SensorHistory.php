@@ -20,17 +20,17 @@ class SensorHistory extends Model
     ];
 
     /**
-     * Scope: buang noise (duration < except_time pattern, mis. trigger tidak sengaja).
-     * Record dengan duration null (belum dihitung) tetap ikut.
+     * Scope: buang data except time (duration > except_time pattern, mis. line stop / istirahat).
+     * except_time 0 / null → tanpa batas. Record dengan duration null (belum dihitung) tetap ikut.
      */
-    public function scopeAboveExceptTime($query)
+    public function scopeWithinExceptTime($query)
     {
         $table = $this->getTable();
 
         return $query->where(function ($q) use ($table) {
             $q->whereNull("{$table}.duration")
               ->orWhereRaw(
-                  "{$table}.duration >= COALESCE((SELECT patterns.except_time FROM patterns WHERE patterns.id = {$table}.pattern_id), 0)"
+                  "{$table}.duration <= COALESCE(NULLIF((SELECT patterns.except_time FROM patterns WHERE patterns.id = {$table}.pattern_id), 0), {$table}.duration)"
               );
         });
     }

@@ -13,6 +13,8 @@ use App\Services\Dashboard\LinePerformanceService;
 use App\Services\Dashboard\MarqueeTextService;
 use App\Services\Dashboard\ProductService;
 use App\Services\Production\ProductStatsService;
+use App\Services\Production\SyncState;
+use Illuminate\Http\JsonResponse;
 use Illuminate\View\View;
 
 /**
@@ -39,9 +41,9 @@ class DashboardController extends Controller
     {
         $lineId = session('selected_line_id');
 
-        // 1. Best Record & 3. Line Performance (semua line)
-        $bestRecord       = $this->bestRecordService->get();
-        $linePerformances = $this->linePerformanceService->get()['linePerformances'];
+        // 1. Best Record & 3. Line Performance (line terpilih)
+        $bestRecord       = $this->bestRecordService->get($lineId ? (int) $lineId : null);
+        $linePerformances = $this->linePerformanceService->get($lineId ? (int) $lineId : null)['linePerformances'];
 
         // Data per line (kosong jika belum pilih line)
         $lineData = $lineId ? [
@@ -54,6 +56,7 @@ class DashboardController extends Controller
             // 5. Kartu produksi + WIP
             ...$this->productStatsService->get($lineId),
             'products'      => $this->productService->get($lineId),
+            'calibrating'   => SyncState::isLineCalibrating((int) $lineId),
         ] : [];
 
         // 6. Render view
@@ -78,6 +81,23 @@ class DashboardController extends Controller
     }
 
     /**
+     * Tabel WIP + status kalibrasi dalam 1 request (auto-refresh mode "slots").
+     */
+    public function fetchWip(): JsonResponse
+    {
+        $lineId      = session('selected_line_id');
+        $products    = $lineId ? $this->productService->get((int) $lineId) : [];
+        $calibrating = $lineId && SyncState::isLineCalibrating((int) $lineId);
+
+        return response()
+            ->json([
+                'table' => view('dashboards.partials.product-table', compact('products'))->render(),
+                'sync'  => view('dashboards.partials.sync-status', compact('calibrating'))->render(),
+            ])
+            ->header('Cache-Control', 'no-store');
+    }
+
+    /**
      * Data CT: pattern aktif, avg CT per POS, aktivitas terbaru, trend scatter.
      */
     private function cycleTimeData(int $lineId): array
@@ -86,9 +106,13 @@ class DashboardController extends Controller
         $active        = $this->cycleTimeQueryService->getActivePattern();
         $activePattern = $active['data'];
 
-        // 2. Avg CT per POS hari ini
+        // 2. Avg CT per POS hari ini (status OK & semua data, dipilih via dropdown)
         $summary      = $this->realtimeService->getTodaySummary($active['id'], $lineId);
-        $realtimeData = $this->realtimeService->calculateRealtime($activePattern, $summary);
+        $realtimeData = $this->realtimeService->calculateRealtime(
+            $activePattern,
+            $summary,
+            $this->realtimeService->getTodayAllAverages($summary)
+        );
 
         $historyQuery = fn () => SensorHistory::query()->where('line_id', $lineId)
             ->when($active['id'], fn ($q) => $q->where('pattern_id', $active['id']));

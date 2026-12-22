@@ -13,6 +13,15 @@ const posState = new Map();
 // Jangan pakai window.Chart langsung: app.js menimpanya dengan build Vite tanpa annotation.
 const getChart = () => window.CdnChart ?? window.Chart;
 const MA_KEY = 'ct-trend-ma';
+const MODE_KEY = 'ct-data-mode';
+
+// Sumber data dari tombol filter [data-ct-data-mode] (aria-pressed):
+//   aktif → 'filtered' (hanya status OK, LCL..UCL), nonaktif → 'all' (semua pembacaan).
+// Tanpa tombol → null, chart pakai perilaku default (bar: OK saja, scatter: semua).
+const dataMode = () => {
+    const btn = document.querySelector('[data-ct-data-mode]');
+    return btn ? (btn.getAttribute('aria-pressed') === 'true' ? 'filtered' : 'all') : null;
+};
 
 const readConfig = (canvas) => {
     const card = canvas.closest('[data-ct-chart-card]');
@@ -24,7 +33,10 @@ const readConfig = (canvas) => {
  |  REALTIME: bar rata-rata CT per POS hari ini
  * ===================================================================== */
 
-function buildRealtime(canvas, { labels, durations, scl, maxTime }, animate) {
+function buildRealtime(canvas, { labels, durations: okDurations, durationsAll, scl, maxTime }, animate) {
+    // Mode 'all' → avg semua pembacaan (jika dikirim server)
+    const durations = dataMode() === 'all' && durationsAll ? durationsAll : okDurations;
+
     // Tampilkan nilai cycle time di tengah setiap bar
     const barValueLabels = {
         id: 'barValueLabels',
@@ -131,7 +143,8 @@ const COLOR = {
     normal: 'rgba(234,179,8,0.75)',    // yellow-500
     high:   'rgba(156,163,175,0.6)',   // gray-400
     low:    'rgba(156,163,175,0.6)',   // gray-400
-    ma:     '#0ea5e9',                 // sky-500
+    ma:     '#4338ca',                 // indigo-700: kontras jelas di atas titik kuning & putih
+    halo:   '#ffffff',                 // garis putih di bawah MA, memisahkan dari titik
 };
 
 const fmt = v => `${v.toFixed(2)}s`;
@@ -155,7 +168,7 @@ function movingAverage(values, size) {
     });
 }
 
-function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl }) {
+function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl, exceptTime = 0 }) {
     const chartId   = canvas.id;
     const posSelect = card.querySelector('[data-trend-pos]');
     const maSelect  = card.querySelector('[data-trend-ma]');
@@ -172,7 +185,12 @@ function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl 
         return d.status == 1 ? 'normal' : 'high';
     };
 
-    const all = raw.map(d => ({ ...d, y: Number(d.y) })).map(d => ({ ...d, kind: classify(d) }));
+    // Mode 'filtered' → hanya pembacaan status OK (sama dengan summary)
+    // Mode 'all'      → semua pembacaan, kecuali except time (> except_time pattern; 0 = tanpa batas)
+    const isExcept = d => exceptTime > 0 && d.y > exceptTime;
+    const mode = dataMode();
+    const all = raw.map(d => ({ ...d, y: Number(d.y) })).map(d => ({ ...d, kind: classify(d) }))
+        .filter(d => (mode === 'filtered' ? d.status == 1 : mode === 'all' ? !isExcept(d) : true));
 
     const savedMa = (() => { try { return localStorage.getItem(MA_KEY); } catch { return null; } })();
     maSelect.value = [...maSelect.options].some(o => o.value === savedMa) ? savedMa : '50';
@@ -201,13 +219,11 @@ function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl 
 
         if (maSize > 0) {
             const ma = movingAverage(rows.map(d => (yMax && d.y > yMax ? null : d.y)), maSize);
-            sets.push({
-                type: 'line', label: `MA ${maSize}`,
-                data: ma.map((y, i) => ({ x: i, y })).filter(p => p.y !== null),
-                // Makin banyak data, makin tipis garis agar scatter di bawahnya tetap terbaca
-                borderColor: COLOR.ma, borderWidth: rows.length > 500 ? 1 : rows.length > 150 ? 1.25 : 1.5, pointRadius: 0, pointHoverRadius: 0,
-                tension: 0.25, fill: false, order: 0,
-            });
+            const maPoints = ma.map((y, i) => ({ x: i, y })).filter(p => p.y !== null);
+            const line = { type: 'line', data: maPoints, pointRadius: 0, pointHoverRadius: 0, tension: 0.25, fill: false };
+            // Halo putih 4px di bawah garis MA (order lebih besar = digambar lebih dulu)
+            sets.push({ ...line, label: 'MA halo', halo: true, borderColor: COLOR.halo, borderWidth: 4, order: 0.5 });
+            sets.push({ ...line, label: `MA ${maSize}`, borderColor: COLOR.ma, borderWidth: 2, order: 0 });
         }
         return sets;
     }
@@ -274,6 +290,7 @@ function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl 
                     padding: 10,
                     cornerRadius: 8,
                     displayColors: false,
+                    filter: item => !item.dataset.halo,   // halo bukan data
                     callbacks: {
                         title: items => rows[items[0].parsed.x]?.x ?? '',
                         label: item => {
@@ -303,14 +320,15 @@ function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl 
         renderStats();
     }
 
-    posSelect.addEventListener('change', () => {
+    // onchange (bukan addEventListener): chart bisa dibangun ulang di select yang sama (ganti mode data)
+    posSelect.onchange = () => {
         posState.set(chartId, posSelect.value);
         update();
-    });
-    maSelect.addEventListener('change', () => {
+    };
+    maSelect.onchange = () => {
         try { localStorage.setItem(MA_KEY, maSelect.value); } catch { /* abaikan */ }
         update();
-    });
+    };
     renderStats();
     return chart;
 }
@@ -326,9 +344,39 @@ function destroyDetached() {
     });
 }
 
+// Tombol filter: pulihkan pilihan terakhir, lalu bangun ulang chart saat diklik
+function bindDataMode() {
+    const btn = document.querySelector('[data-ct-data-mode]');
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+
+    // Status tombol + badge ON/OFF di popover
+    const status = document.querySelector('[data-ct-data-mode-status]');
+    const setPressed = (on) => {
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (!status) return;
+        status.textContent = on ? 'On' : 'Off';
+        status.classList.toggle('bg-sky-100', on);
+        status.classList.toggle('text-sky-700', on);
+        status.classList.toggle('bg-gray-100', !on);
+        status.classList.toggle('text-gray-600', !on);
+    };
+
+    const saved = (() => { try { return localStorage.getItem(MODE_KEY); } catch { return null; } })();
+    setPressed(saved !== 'all');
+
+    btn.addEventListener('click', () => {
+        setPressed(dataMode() !== 'filtered');
+        try { localStorage.setItem(MODE_KEY, dataMode()); } catch { /* abaikan */ }
+        document.querySelectorAll('canvas[data-ct-chart]').forEach(c => getChart()?.getChart(c)?.destroy());
+        initCycleTimeCharts(document, { animate: false });
+    });
+}
+
 export function initCycleTimeCharts(root = document, { animate = true } = {}) {
     const Chart = getChart();
     if (!Chart) return;
+    bindDataMode();
     destroyDetached();
 
     root.querySelectorAll('canvas[data-ct-chart]').forEach((canvas) => {

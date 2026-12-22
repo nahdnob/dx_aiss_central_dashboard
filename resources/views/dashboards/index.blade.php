@@ -43,19 +43,28 @@
                          (container query: (tinggi area - header) / 6) sehingga tidak ada ruang kosong.
                          Lebih dari 6 baris → scroll di dalam area tsb, header tabel tetap (sticky). --}}
                     <x-card class="shrink-0 xl:flex-1 overflow-hidden flex flex-col">
-                        <div class="px-4 py-4 border-b border-gray-100 flex items-center justify-between shrink-0">
+                        {{-- 1 polling untuk tabel + status kalibrasi (mode slots); "contents" agar layout flex card tetap --}}
+                        <x-utility.auto-refresh :url="route('products.fetchWip')" :interval="10000" data-refresh-mode="slots" class="contents">
+                        <div class="px-4 py-4 border-b border-gray-100 flex items-center justify-between gap-3 shrink-0">
                             <h3 class="font-bold text-gray-900 text-sm tracking-tight flex items-center gap-2">
                                 <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
                                 <span class="text-sm font-bold text-slate-700 uppercase">Work in Progress</span>
                             </h3>
-                            @if (in_array(auth()->user()?->role, ['admin', 'leader']))
-                                <a href="{{ route('products.index') }}" class="text-xs font-bold text-red-600 hover:underline uppercase tracking-wide">
-                                    View Production &rarr;
-                                </a>
-                            @endif
+                            <div class="flex items-center gap-3">
+                                {{-- Indikator kalibrasi sync produksi (kosong jika tidak kalibrasi) --}}
+                                <div data-refresh-slot="sync">
+                                    @include('dashboards.partials.sync-status', ['calibrating' => $calibrating ?? false])
+                                </div>
+                                @if (in_array(auth()->user()?->role, ['admin', 'leader']))
+                                    <a href="{{ route('products.index') }}" class="text-xs font-bold text-red-600 hover:underline uppercase tracking-wide">
+                                        View Production &rarr;
+                                    </a>
+                                @endif
+                            </div>
                         </div>
-                        <x-utility.auto-refresh :url="route('products.fetchTable')" :interval="10000" class="block h-[500px] overflow-auto [container-type:size] xl:h-auto xl:min-h-[500px] xl:flex-1 xl:[--wip-row-h:max(74px,calc((100cqh-56px)/6))]">
+                        <div data-refresh-slot="table" class="block h-[500px] overflow-auto [container-type:size] xl:h-auto xl:min-h-[500px] xl:flex-1 xl:[--wip-row-h:max(74px,calc((100cqh-56px)/6))]">
                             @include('dashboards.partials.product-table', ['products' => $products])
+                        </div>
                         </x-utility.auto-refresh>
                     </x-card>
                 @else
@@ -89,6 +98,8 @@
                  Trend punya tinggi minimum agar tetap terlihat di layar/jendela yang pendek. --}}
             <div class="pt-10">
                 <div class="flex flex-col gap-4 xl:min-h-[calc(100vh-6.5rem)]">
+                    @include('cycletimes.partials.data-mode-select', ['class' => 'shrink-0 self-end'])
+
                     @include('cycletimes.partials.mode-panel', ['class' => 'shrink-0', 'patterns' => $patterns, 'activePattern' => $activePattern])
 
                     {{-- Tinggi baris mengikuti activity log (5 data); bar chart menyesuaikan --}}

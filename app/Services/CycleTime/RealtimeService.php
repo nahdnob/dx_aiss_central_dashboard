@@ -26,20 +26,43 @@ class RealtimeService
     }
 
     /**
-     * Avg CT per POS dari summary hari ini (abaikan null / 0).
+     * Avg CT per sensor dari history summary hari ini TANPA filter status OK,
+     * tapi tetap tanpa data except time (duration > except_time pattern).
+     * Cara hitung sama dengan summary: avg per jam kerja, lalu avg antar jam.
+     *
+     * @return \Illuminate\Support\Collection [sensor_id => avg]
      */
-    public function calculateRealtime($pattern, $summary)
+    public function getTodayAllAverages($summary)
+    {
+        // 1. Avg per summary (jam kerja), semua status kecuali except time
+        return SensorHistory::query()
+            ->whereIn('sensor_summary_id', $summary->pluck('id'))
+            ->whereNotNull('duration')
+            ->withinExceptTime()
+            ->groupBy('sensor_summary_id', 'sensor_id')
+            ->selectRaw('sensor_id, AVG(duration) as avg_duration')
+            ->get()
+            // 2. Avg antar jam per sensor
+            ->groupBy('sensor_id')
+            ->map(fn ($rows) => $rows->avg('avg_duration'));
+    }
+
+    /**
+     * Avg CT per POS dari summary hari ini (abaikan null / 0).
+     * $allAverages (opsional): avg tanpa filter → key 'duration_all'.
+     */
+    public function calculateRealtime($pattern, $summary, $allAverages = null)
     {
         if (!$pattern) return [];         // tanpa pattern → kosong
 
-        return $pattern->sensors->map(function ($sensor) use ($summary) {
+        return $pattern->sensors->map(function ($sensor) use ($summary, $allAverages) {
 
-            // Avg valid sensor ini
+            // Avg valid sensor ini (hanya status OK, dari summary)
             $valid = $summary->where('sensor_id', $sensor->id)
                 ->pluck('average')
                 ->filter(fn($v) => !is_null($v) && $v > 0);
 
-            return [
+            $row = [
                 'sensor_id'   => $sensor->id,
                 'sensor_name' => $sensor->name,
                 'pos'         => (int) $sensor->pivot->pos,
@@ -47,6 +70,13 @@ class RealtimeService
                 'duration'    => $valid->isNotEmpty() ? round($valid->avg(), 2) : 0,
                 'time'        => now()->format('H:i:s'),
             ];
+
+            // Avg semua data (tanpa filter)
+            if ($allAverages !== null) {
+                $row['duration_all'] = round((float) ($allAverages[$sensor->id] ?? 0), 2);
+            }
+
+            return $row;
         })->sortBy('pos')->values();
     }
 
@@ -59,11 +89,11 @@ class RealtimeService
         $start = Carbon::parse(production_date(now()) . ' 07:30:00');
         $end   = $start->copy()->addDay();
 
-        // 2. Base query (hanya record di atas except_time)
+        // 2. Base query (tanpa record > except_time)
         $query = SensorHistory::query()->where('line_id', $lineId)
             ->when($pattern, fn ($q) => $q->where('pattern_id', $pattern->id))
             ->whereBetween('time', [$start, $end])
-            ->aboveExceptTime();
+            ->withinExceptTime();
 
         $posLabels = $pattern?->posLabels() ?? [];
 

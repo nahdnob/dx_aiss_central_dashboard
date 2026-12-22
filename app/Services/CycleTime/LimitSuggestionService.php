@@ -36,7 +36,7 @@ class LimitSuggestionService
                     ->where('sensor_id', $sensor->id)
                     ->whereBetween('time', [$from, $to])
                     ->whereNotNull('duration')
-                    ->aboveExceptTime()
+                    ->withinExceptTime()
                     ->orderBy('time')
                     ->orderBy('id')
                     ->pluck('duration')
@@ -191,8 +191,8 @@ class LimitSuggestionService
         if ($suggested['lcl'] >= $target) {
             $w[] = "LCL saran ({$suggested['lcl']}s) tidak lebih kecil dari target ({$target}s). Proses lebih lambat dari target — tinjau target cycle, karena form mensyaratkan Min < Target.";
         }
-        if ((float) $pattern->except_time > $suggested['lcl']) {
-            $w[] = "Except time ({$pattern->except_time}s) lebih besar dari LCL saran ({$suggested['lcl']}s). Form mensyaratkan Except ≤ Min, jadi Except time perlu diturunkan.";
+        if ((float) $pattern->except_time > 0 && (float) $pattern->except_time < $suggested['ucl']) {
+            $w[] = "Except time ({$pattern->except_time}s) lebih kecil dari UCL saran ({$suggested['ucl']}s). Form mensyaratkan Except ≥ Max, jadi Except time perlu dinaikkan.";
         }
 
         return $w;

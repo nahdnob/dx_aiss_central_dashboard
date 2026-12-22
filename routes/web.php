@@ -27,6 +27,7 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::post('/select-line', [LineController::class, 'select'])->name('line-selector.select');
 Route::get('/machines/{id}', [MachineController::class, 'show'])->name('machines.show');
 Route::get('/fetch-products-table', [DashboardController::class, 'fetchProductsTable'])->name('products.fetchTable');
+Route::get('/fetch-products-wip', [DashboardController::class, 'fetchWip'])->name('products.fetchWip');
 
 // Kartu statistik produksi di Home (read-only, ikut auto-refresh untuk tamu juga).
 Route::get('/products/stats', [ProductController::class, 'stats'])

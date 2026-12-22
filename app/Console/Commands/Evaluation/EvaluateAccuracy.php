@@ -39,7 +39,7 @@ class EvaluateAccuracy extends EvaluationCommand
         [$from, $to, $label] = $range;
         $this->heading('UJI AKURASI CYCLE TIME', "Line $lineId · $label");
 
-        // 1. CT sistem per POS (sama dengan yang tampil di grafik: durasi terisi, di atas except time)
+        // 1. CT sistem per POS (sama dengan yang tampil di grafik: durasi terisi, tidak melebihi except time)
         $onlyPos = array_map('intval', (array) $this->option('pos'));
         $system  = [];   // pos => [ct, ...]
         $detail  = [];
@@ -49,7 +49,7 @@ class EvaluateAccuracy extends EvaluationCommand
             ->where('line_id', $lineId)
             ->whereBetween('time', [$from, $to])
             ->whereNotNull('duration')
-            ->aboveExceptTime()
+            ->withinExceptTime()
             ->orderBy('time')->orderBy('id')
             ->get(['id', 'sensor_id', 'pattern_id', 'time', 'duration', 'status']);
 
