@@ -353,8 +353,8 @@ function bindDataMode() {
         btn.setAttribute('aria-pressed', on ? 'true' : 'false');
         if (!status) return;
         status.textContent = on ? 'On' : 'Off';
-        status.classList.toggle('bg-blue-100', on);
-        status.classList.toggle('text-blue-700', on);
+        status.classList.toggle('bg-sky-100', on);
+        status.classList.toggle('text-sky-700', on);
         status.classList.toggle('bg-gray-100', !on);
         status.classList.toggle('text-gray-600', !on);
     };
