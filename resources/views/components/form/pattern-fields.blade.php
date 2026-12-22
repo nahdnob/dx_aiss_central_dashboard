@@ -65,10 +65,10 @@
             <x-form.input id="{{ $prefix }}-max-time" name="max_time" label="Max / UCL (s)" type="number" step="0.1" min="0"
                 :value="$pattern?->max_time" :required="true" />
             <x-form.input id="{{ $prefix }}-except-time" name="except_time" label="Except Time (s)" type="number" step="0.1" min="0"
-                :value="$pattern?->except_time ?? 0" :required="true"
-                title="Data dengan durasi di bawah nilai ini dianggap sampah dan tidak ditampilkan" />
+                :value="$pattern?->except_time ?? 120" :required="true"
+                title="Data dengan durasi di atas nilai ini dianggap bukan cycle (mis. line stop) dan tidak dihitung" />
         </div>
-        <p class="mt-2 text-xs text-gray-500">Except Time: data dengan durasi di bawah nilai ini tidak ditampilkan di chart (maksimal sama dengan Min / LCL).</p>
+        <p class="mt-2 text-xs text-gray-500">Except Time: data dengan durasi di atas nilai ini tidak dihitung (minimal sama dengan Max / UCL).</p>
 
         {{-- Saran LCL/UCL berbasis data; hanya untuk pattern yang sudah ada (punya histori) --}}
         @if ($pattern)

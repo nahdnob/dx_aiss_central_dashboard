@@ -24,7 +24,7 @@
         {{-- Body: penjelasan singkat --}}
         <div class="px-3 py-2 leading-relaxed text-gray-500 whitespace-nowrap">
             <p><b class="font-semibold text-gray-700">ON:</b> OK readings only (LCL–UCL)</p>
-            <p><b class="font-semibold text-gray-700">OFF:</b> all readings</p>
+            <p><b class="font-semibold text-gray-700">OFF:</b> all readings, excl. except time</p>
         </div>
         {{-- Panah ke tombol --}}
         <span class="absolute left-full top-1/2 -translate-y-1/2 -ml-[5px] h-2.5 w-2.5 rotate-45 border-r border-t border-gray-200 bg-white"></span>

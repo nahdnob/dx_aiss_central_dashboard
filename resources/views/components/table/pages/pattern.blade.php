@@ -69,9 +69,9 @@
                     {{ $item->max_time }}<span class="text-gray-500">s</span>
                 </td>
                 {{-- Except Time --}}
-                <td class="px-2 py-3 text-center whitespace-nowrap" title="Data dengan durasi di bawah {{ $item->except_time }}s tidak ditampilkan">
+                <td class="px-2 py-3 text-center whitespace-nowrap" title="Data dengan durasi di atas {{ $item->except_time }}s tidak dihitung">
                     <span class="inline-flex items-center px-2 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
-                        &lt; {{ $item->except_time }}s
+                        &gt; {{ $item->except_time }}s
                     </span>
                 </td>
                 {{-- Actions --}}

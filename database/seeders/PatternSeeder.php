@@ -8,15 +8,16 @@ use App\Models\Pattern;
 class PatternSeeder extends Seeder
 {
     /**
-     * Batas bawah data yang ditampilkan (detik), per nama pattern.
-     * Tidak boleh melebihi min_time (LCL), supaya NG "terlalu cepat" yang asli tetap terlihat.
+     * Batas atas data yang dihitung (detik), per nama pattern: durasi di atasnya
+     * dianggap bukan cycle (mis. line stop). Tidak boleh kurang dari max_time (UCL),
+     * supaya NG "terlalu lambat" yang asli tetap terlihat.
      */
     public const EXCEPT_TIMES = [
-        '3MP' => 10,
-        '4MP' => 10,
-        '5MP' => 10,
-        '6MP' => 10,
-        '7MP' => 9,
+        '3MP' => 120,
+        '4MP' => 120,
+        '5MP' => 120,
+        '6MP' => 120,
+        '7MP' => 120,
     ];
 
     /**

@@ -34,13 +34,13 @@ class AnalysisService
         $maxTime   = (float) $pattern->max_time;          // UCL
         $minTime   = (float) $pattern->min_time;          // LCL
 
-        // 3. Agregat history per sensor (hanya di atas except_time)
+        // 3. Agregat history per sensor (tanpa durasi > except_time)
         $perSensor = SensorHistory::query()
             ->where('line_id', $lineId)
             ->where('pattern_id', $pattern->id)
             ->whereBetween('time', $window)
             ->whereNotNull('duration')
-            ->aboveExceptTime()
+            ->withinExceptTime()
             ->selectRaw('sensor_id')
             ->selectRaw('COUNT(*) AS total')
             ->selectRaw('SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) AS normal')

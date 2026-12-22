@@ -168,7 +168,7 @@ function movingAverage(values, size) {
     });
 }
 
-function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl }) {
+function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl, exceptTime = 0 }) {
     const chartId   = canvas.id;
     const posSelect = card.querySelector('[data-trend-pos]');
     const maSelect  = card.querySelector('[data-trend-ma]');
@@ -186,8 +186,11 @@ function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl 
     };
 
     // Mode 'filtered' → hanya pembacaan status OK (sama dengan summary)
+    // Mode 'all'      → semua pembacaan, kecuali except time (> except_time pattern; 0 = tanpa batas)
+    const isExcept = d => exceptTime > 0 && d.y > exceptTime;
+    const mode = dataMode();
     const all = raw.map(d => ({ ...d, y: Number(d.y) })).map(d => ({ ...d, kind: classify(d) }))
-        .filter(d => dataMode() !== 'filtered' || d.status == 1);
+        .filter(d => (mode === 'filtered' ? d.status == 1 : mode === 'all' ? !isExcept(d) : true));
 
     const savedMa = (() => { try { return localStorage.getItem(MA_KEY); } catch { return null; } })();
     maSelect.value = [...maSelect.options].some(o => o.value === savedMa) ? savedMa : '50';

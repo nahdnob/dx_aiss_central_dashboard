@@ -26,17 +26,19 @@ class RealtimeService
     }
 
     /**
-     * Avg CT per sensor dari SEMUA history summary hari ini (tanpa filter status OK).
+     * Avg CT per sensor dari history summary hari ini TANPA filter status OK,
+     * tapi tetap tanpa data except time (duration > except_time pattern).
      * Cara hitung sama dengan summary: avg per jam kerja, lalu avg antar jam.
      *
      * @return \Illuminate\Support\Collection [sensor_id => avg]
      */
     public function getTodayAllAverages($summary)
     {
-        // 1. Avg per summary (jam kerja), semua status
+        // 1. Avg per summary (jam kerja), semua status kecuali except time
         return SensorHistory::query()
             ->whereIn('sensor_summary_id', $summary->pluck('id'))
             ->whereNotNull('duration')
+            ->withinExceptTime()
             ->groupBy('sensor_summary_id', 'sensor_id')
             ->selectRaw('sensor_id, AVG(duration) as avg_duration')
             ->get()
@@ -87,11 +89,11 @@ class RealtimeService
         $start = Carbon::parse(production_date(now()) . ' 07:30:00');
         $end   = $start->copy()->addDay();
 
-        // 2. Base query (hanya record di atas except_time)
+        // 2. Base query (tanpa record > except_time)
         $query = SensorHistory::query()->where('line_id', $lineId)
             ->when($pattern, fn ($q) => $q->where('pattern_id', $pattern->id))
             ->whereBetween('time', [$start, $end])
-            ->aboveExceptTime();
+            ->withinExceptTime();
 
         $posLabels = $pattern?->posLabels() ?? [];
 

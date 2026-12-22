@@ -18,7 +18,7 @@ class SummaryService
     {
         $posLabels = $pattern?->posLabels() ?? [];
 
-        // Termasuk record < except_time, agar titik < LCL tetap tampil
+        // Semua record (termasuk > except_time); disaring di chart sesuai tombol filter data
         return $query->whereNotNull('duration')
             ->orderBy('time')
             ->get()

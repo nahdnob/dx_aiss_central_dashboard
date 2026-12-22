@@ -73,6 +73,8 @@
             'target' => (float) ($pattern?->cycle_time ?? 0),
             'ucl'    => (float) ($pattern?->max_time ?? 0),
             'lcl'    => (float) ($pattern?->min_time ?? 0),
+            // Except time pattern: dibuang saat filter data OFF
+            'exceptTime' => (float) ($pattern?->except_time ?? 0),
         ]; @endphp
         <script type="application/json" data-ct-chart-config>@json($chartConfig)</script>
         @else

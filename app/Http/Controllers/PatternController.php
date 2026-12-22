@@ -76,13 +76,13 @@ class PatternController extends Controller
     public function store(Request $request)
     {
         // dd($request);
-        // 1. Validasi (LCL < CT < UCL, except_time <= LCL)
+        // 1. Validasi (LCL < CT < UCL, except_time >= UCL)
         $request->validate([
             'name'       => ['required', 'regex:/^[a-zA-Z0-9\s\-]+$/', $this->uniqueNameRule()],
             'cycle_time' => 'required|numeric|min:0|max:3600',
             'max_time'   => 'required|numeric|min:0|max:3600|gt:cycle_time',
             'min_time'   => 'required|numeric|min:0|max:3600|lt:cycle_time',
-            'except_time' => 'required|numeric|min:0|max:3600|lte:min_time',
+            'except_time' => 'required|numeric|min:0|max:3600|gte:max_time',
             'sensors' => 'sometimes|array',
             'sensors.*' => 'array',
             'sensors.*.pos' => 'nullable|integer|min:1',
@@ -109,7 +109,7 @@ class PatternController extends Controller
             'except_time.numeric'  => 'Except time harus berupa angka.',
             'except_time.min'      => 'Except time minimal 0 detik.',
             'except_time.max'      => 'Except time maksimal 3600 detik.',
-            'except_time.lte'      => 'Except time tidak boleh lebih besar dari durasi minimum.',
+            'except_time.gte'      => 'Except time tidak boleh lebih kecil dari durasi maksimum.',
         ]);
 
         // 2. Simpan pattern
@@ -192,7 +192,7 @@ class PatternController extends Controller
             'cycle_time' => 'required|numeric|min:0|max:3600',
             'max_time'   => 'required|numeric|min:0|max:3600|gt:cycle_time',
             'min_time'   => 'required|numeric|min:0|max:3600|lt:cycle_time',
-            'except_time' => 'required|numeric|min:0|max:3600|lte:min_time',
+            'except_time' => 'required|numeric|min:0|max:3600|gte:max_time',
             'sensors' => 'sometimes|array',
             'sensors.*' => 'array',
             'sensors.*.pos' => 'nullable|integer|min:1',
@@ -219,7 +219,7 @@ class PatternController extends Controller
             'except_time.numeric'  => 'Except time harus berupa angka.',
             'except_time.min'      => 'Except time minimal 0 detik.',
             'except_time.max'      => 'Except time maksimal 3600 detik.',
-            'except_time.lte'      => 'Except time tidak boleh lebih besar dari durasi minimum.',
+            'except_time.gte'      => 'Except time tidak boleh lebih kecil dari durasi maksimum.',
         ]);
 
         // 3. Update pattern
