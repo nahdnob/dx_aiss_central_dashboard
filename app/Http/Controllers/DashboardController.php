@@ -106,9 +106,13 @@ class DashboardController extends Controller
         $active        = $this->cycleTimeQueryService->getActivePattern();
         $activePattern = $active['data'];
 
-        // 2. Avg CT per POS hari ini
+        // 2. Avg CT per POS hari ini (status OK & semua data, dipilih via dropdown)
         $summary      = $this->realtimeService->getTodaySummary($active['id'], $lineId);
-        $realtimeData = $this->realtimeService->calculateRealtime($activePattern, $summary);
+        $realtimeData = $this->realtimeService->calculateRealtime(
+            $activePattern,
+            $summary,
+            $this->realtimeService->getTodayAllAverages($summary)
+        );
 
         $historyQuery = fn () => SensorHistory::query()->where('line_id', $lineId)
             ->when($active['id'], fn ($q) => $q->where('pattern_id', $active['id']));

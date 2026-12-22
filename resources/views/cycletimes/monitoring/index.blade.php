@@ -53,6 +53,8 @@
                         </p>
                         <h2 id="live-heading" class="text-xl font-bold text-slate-700">Current Shift Performance</h2>
                     </div>
+
+                    @include('cycletimes.partials.data-mode-select', ['class' => 'mr-2'])
                 </div>
 
                 {{-- Satu request polling mengisi semua slot (lihat CycleTimeController::live) --}}

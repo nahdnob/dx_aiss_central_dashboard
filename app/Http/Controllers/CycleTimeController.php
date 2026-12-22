@@ -109,9 +109,13 @@ class CycleTimeController extends Controller
      */
     private function liveData($lineId, $activePatternId, ?Pattern $activePattern): array
     {
-        // 1. Avg CT per POS hari ini
+        // 1. Avg CT per POS hari ini (status OK & semua data, dipilih via dropdown)
         $todaySummary = $this->realtimeService->getTodaySummary($activePatternId, $lineId);
-        $realtimeData = $this->realtimeService->calculateRealtime($activePattern, $todaySummary);
+        $realtimeData = $this->realtimeService->calculateRealtime(
+            $activePattern,
+            $todaySummary,
+            $this->realtimeService->getTodayAllAverages($todaySummary)
+        );
 
         // 2. 6 log history terbaru
         $recentActivity = $this->realtimeService->getRecentActivity($activePattern, $lineId, 6);

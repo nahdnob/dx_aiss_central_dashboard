@@ -98,6 +98,8 @@
                  Trend punya tinggi minimum agar tetap terlihat di layar/jendela yang pendek. --}}
             <div class="pt-10">
                 <div class="flex flex-col gap-4 xl:min-h-[calc(100vh-6.5rem)]">
+                    @include('cycletimes.partials.data-mode-select', ['class' => 'shrink-0 self-end'])
+
                     @include('cycletimes.partials.mode-panel', ['class' => 'shrink-0', 'patterns' => $patterns, 'activePattern' => $activePattern])
 
                     {{-- Tinggi baris mengikuti activity log (5 data); bar chart menyesuaikan --}}

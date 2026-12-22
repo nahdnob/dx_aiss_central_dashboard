@@ -13,6 +13,12 @@ const posState = new Map();
 // Jangan pakai window.Chart langsung: app.js menimpanya dengan build Vite tanpa annotation.
 const getChart = () => window.CdnChart ?? window.Chart;
 const MA_KEY = 'ct-trend-ma';
+const MODE_KEY = 'ct-data-mode';
+
+// Sumber data dari dropdown [data-ct-data-mode] (halaman monitoring):
+//   'filtered' → hanya status OK (LCL..UCL), 'all' → semua pembacaan.
+// Tanpa dropdown → null, chart pakai perilaku default (bar: OK saja, scatter: semua).
+const dataMode = () => document.querySelector('[data-ct-data-mode]')?.value ?? null;
 
 const readConfig = (canvas) => {
     const card = canvas.closest('[data-ct-chart-card]');
@@ -24,7 +30,10 @@ const readConfig = (canvas) => {
  |  REALTIME: bar rata-rata CT per POS hari ini
  * ===================================================================== */
 
-function buildRealtime(canvas, { labels, durations, scl, maxTime }, animate) {
+function buildRealtime(canvas, { labels, durations: okDurations, durationsAll, scl, maxTime }, animate) {
+    // Mode 'all' → avg semua pembacaan (jika dikirim server)
+    const durations = dataMode() === 'all' && durationsAll ? durationsAll : okDurations;
+
     // Tampilkan nilai cycle time di tengah setiap bar
     const barValueLabels = {
         id: 'barValueLabels',
@@ -172,7 +181,9 @@ function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl 
         return d.status == 1 ? 'normal' : 'high';
     };
 
-    const all = raw.map(d => ({ ...d, y: Number(d.y) })).map(d => ({ ...d, kind: classify(d) }));
+    // Mode 'filtered' → hanya pembacaan status OK (sama dengan summary)
+    const all = raw.map(d => ({ ...d, y: Number(d.y) })).map(d => ({ ...d, kind: classify(d) }))
+        .filter(d => dataMode() !== 'filtered' || d.status == 1);
 
     const savedMa = (() => { try { return localStorage.getItem(MA_KEY); } catch { return null; } })();
     maSelect.value = [...maSelect.options].some(o => o.value === savedMa) ? savedMa : '50';
@@ -303,14 +314,15 @@ function buildTrend(canvas, card, { data: raw, radius: RADIUS, target, ucl, lcl 
         renderStats();
     }
 
-    posSelect.addEventListener('change', () => {
+    // onchange (bukan addEventListener): chart bisa dibangun ulang di select yang sama (ganti mode data)
+    posSelect.onchange = () => {
         posState.set(chartId, posSelect.value);
         update();
-    });
-    maSelect.addEventListener('change', () => {
+    };
+    maSelect.onchange = () => {
         try { localStorage.setItem(MA_KEY, maSelect.value); } catch { /* abaikan */ }
         update();
-    });
+    };
     renderStats();
     return chart;
 }
@@ -326,9 +338,26 @@ function destroyDetached() {
     });
 }
 
+// Dropdown mode data: pulihkan pilihan terakhir, lalu bangun ulang chart saat diganti
+function bindDataMode() {
+    const select = document.querySelector('[data-ct-data-mode]');
+    if (!select || select.dataset.bound) return;
+    select.dataset.bound = '1';
+
+    const saved = (() => { try { return localStorage.getItem(MODE_KEY); } catch { return null; } })();
+    if ([...select.options].some(o => o.value === saved)) select.value = saved;
+
+    select.addEventListener('change', () => {
+        try { localStorage.setItem(MODE_KEY, select.value); } catch { /* abaikan */ }
+        document.querySelectorAll('canvas[data-ct-chart]').forEach(c => getChart()?.getChart(c)?.destroy());
+        initCycleTimeCharts(document, { animate: false });
+    });
+}
+
 export function initCycleTimeCharts(root = document, { animate = true } = {}) {
     const Chart = getChart();
     if (!Chart) return;
+    bindDataMode();
     destroyDetached();
 
     root.querySelectorAll('canvas[data-ct-chart]').forEach((canvas) => {
