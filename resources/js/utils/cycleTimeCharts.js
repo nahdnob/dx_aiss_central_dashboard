@@ -15,10 +15,13 @@ const getChart = () => window.CdnChart ?? window.Chart;
 const MA_KEY = 'ct-trend-ma';
 const MODE_KEY = 'ct-data-mode';
 
-// Sumber data dari dropdown [data-ct-data-mode] (halaman monitoring):
-//   'filtered' → hanya status OK (LCL..UCL), 'all' → semua pembacaan.
-// Tanpa dropdown → null, chart pakai perilaku default (bar: OK saja, scatter: semua).
-const dataMode = () => document.querySelector('[data-ct-data-mode]')?.value ?? null;
+// Sumber data dari tombol filter [data-ct-data-mode] (aria-pressed):
+//   aktif → 'filtered' (hanya status OK, LCL..UCL), nonaktif → 'all' (semua pembacaan).
+// Tanpa tombol → null, chart pakai perilaku default (bar: OK saja, scatter: semua).
+const dataMode = () => {
+    const btn = document.querySelector('[data-ct-data-mode]');
+    return btn ? (btn.getAttribute('aria-pressed') === 'true' ? 'filtered' : 'all') : null;
+};
 
 const readConfig = (canvas) => {
     const card = canvas.closest('[data-ct-chart-card]');
@@ -338,17 +341,30 @@ function destroyDetached() {
     });
 }
 
-// Dropdown mode data: pulihkan pilihan terakhir, lalu bangun ulang chart saat diganti
+// Tombol filter: pulihkan pilihan terakhir, lalu bangun ulang chart saat diklik
 function bindDataMode() {
-    const select = document.querySelector('[data-ct-data-mode]');
-    if (!select || select.dataset.bound) return;
-    select.dataset.bound = '1';
+    const btn = document.querySelector('[data-ct-data-mode]');
+    if (!btn || btn.dataset.bound) return;
+    btn.dataset.bound = '1';
+
+    // Status tombol + badge ON/OFF di popover
+    const status = document.querySelector('[data-ct-data-mode-status]');
+    const setPressed = (on) => {
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        if (!status) return;
+        status.textContent = on ? 'On' : 'Off';
+        status.classList.toggle('bg-blue-100', on);
+        status.classList.toggle('text-blue-700', on);
+        status.classList.toggle('bg-gray-100', !on);
+        status.classList.toggle('text-gray-600', !on);
+    };
 
     const saved = (() => { try { return localStorage.getItem(MODE_KEY); } catch { return null; } })();
-    if ([...select.options].some(o => o.value === saved)) select.value = saved;
+    setPressed(saved !== 'all');
 
-    select.addEventListener('change', () => {
-        try { localStorage.setItem(MODE_KEY, select.value); } catch { /* abaikan */ }
+    btn.addEventListener('click', () => {
+        setPressed(dataMode() !== 'filtered');
+        try { localStorage.setItem(MODE_KEY, dataMode()); } catch { /* abaikan */ }
         document.querySelectorAll('canvas[data-ct-chart]').forEach(c => getChart()?.getChart(c)?.destroy());
         initCycleTimeCharts(document, { animate: false });
     });
